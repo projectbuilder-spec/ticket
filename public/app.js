@@ -220,7 +220,44 @@
     }
   });
 
-  // Step 1 Submit (PAY NOW) -> Initialize booking, open Razorpay Payment Link in new tab, & show submission form
+  // 15-minute payment countdown timer -> restarts to pass selection if expired
+  let paymentTimerInterval = null;
+  function stopPaymentTimer() {
+    if (paymentTimerInterval) {
+      clearInterval(paymentTimerInterval);
+      paymentTimerInterval = null;
+    }
+  }
+  function startPaymentTimer(expiresAtIso) {
+    stopPaymentTimer();
+    const expiryMs = expiresAtIso ? new Date(expiresAtIso).getTime() : Date.now() + 15 * 60 * 1000;
+    const tick = () => {
+      const remainingMs = Math.max(0, expiryMs - Date.now());
+      const mins = Math.floor(remainingMs / 60000);
+      const secs = Math.floor((remainingMs % 60000) / 1000);
+      const label = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      const p1 = document.getElementById('pay-timer-pill');
+      const p2 = document.getElementById('ss-timer-pill');
+      if (p1) p1.textContent = `⏱️ Hurry up! ${label} left`;
+      if (p2) p2.textContent = `⏱️ ${label} left`;
+
+      if (remainingMs <= 0) {
+        stopPaymentTimer();
+        currentPaymentSession = null;
+        document.getElementById('step-payment').classList.add('hidden');
+        document.getElementById('step-screenshot').classList.add('hidden');
+        document.getElementById('step-select').classList.remove('hidden');
+        const payBtn = document.getElementById('init-pay-btn');
+        if (payBtn) payBtn.disabled = false;
+        renderSummary();
+        showAlert('⏱️ 15-minute payment timer expired! Please re-check your passes and try again.');
+      }
+    };
+    tick();
+    paymentTimerInterval = setInterval(tick, 1000);
+  }
+
+  // Step 1 Submit (PAY NOW) -> Initialize booking, render UPI QR & UPI ID with assigned amount
   document.getElementById('booking-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     clearAlert();
@@ -236,10 +273,7 @@
     const totalTicketsCount = items.reduce((sum, i) => sum + i.qty, 0);
     const btn = document.getElementById('init-pay-btn');
     btn.disabled = true;
-    btn.textContent = 'Opening Razorpay Payment Page...';
-
-    // Open Razorpay Payment Link immediately in a new tab on user gesture
-    window.open(RAZORPAY_PAYMENT_LINK, '_blank', 'noopener,noreferrer');
+    btn.textContent = 'Generating UPI QR & Checkout...';
 
     try {
       const payload = {
@@ -269,17 +303,31 @@
         totalTicketsCount,
       };
 
+      const amountFormatted = `₹${data.totalAmount.toLocaleString('en-IN')}`;
       document.getElementById('pay-booking-id').textContent = data.bookingId;
-      document.getElementById('pay-amount-display').textContent = `₹${data.totalAmount.toLocaleString('en-IN')}`;
-      document.getElementById('sub-name').value = payload.bookerName;
-      document.getElementById('sub-phone').value = payload.bookerPhone;
-      document.getElementById('sub-email').value = payload.bookerEmail;
-      document.getElementById('sub-event').value = eventTitle;
-      document.getElementById('sub-tickets').value = totalTicketsCount;
-      document.getElementById('sub-amount').value = data.totalAmount;
+      document.getElementById('pay-amount-display').textContent = amountFormatted;
+      document.getElementById('upi-amount-text').textContent = amountFormatted;
+      document.getElementById('confirm-paid-amt').textContent = data.totalAmount.toLocaleString('en-IN');
+      document.getElementById('ss-booking-id').textContent = data.bookingId;
+      document.getElementById('ss-amount-display').textContent = amountFormatted;
+
+      if (data.upi) {
+        document.getElementById('upi-qr-img').src = data.upi.qrDataUrl || '';
+        document.getElementById('upi-id-text').textContent = data.upi.upiId || 'mamathadhatri@ybl';
+        document.getElementById('upi-payee-name').textContent = data.upi.ownerName || 'Malgudi Events';
+        document.getElementById('upi-gpay-btn').href = data.upi.gpayUri || data.upi.upiUri || '#';
+        document.getElementById('upi-phonepe-btn').href = data.upi.phonepeUri || data.upi.upiUri || '#';
+        document.getElementById('upi-paytm-btn').href = data.upi.paytmUri || data.upi.upiUri || '#';
+        document.getElementById('upi-any-btn').href = data.upi.upiUri || '#';
+      }
+
+      document.getElementById('payment-done-checkbox').checked = false;
+      document.getElementById('proceed-screenshot-btn').disabled = true;
 
       document.getElementById('step-select').classList.add('hidden');
+      document.getElementById('step-screenshot').classList.add('hidden');
       document.getElementById('step-payment').classList.remove('hidden');
+      startPaymentTimer(data.expiresAt);
     } catch (err) {
       showAlert(err.message);
       btn.disabled = false;
@@ -287,31 +335,76 @@
     }
   });
 
-  // Step 2: Submit Razorpay Payment ID / Reference & Optional Screenshot -> PENDING_VERIFICATION
+  // Payment Done Checkbox -> Enable Continue button -> Switch to Screenshot-only interface
+  document.getElementById('payment-done-checkbox').addEventListener('change', (e) => {
+    document.getElementById('proceed-screenshot-btn').disabled = !e.target.checked;
+  });
+
+  document.getElementById('proceed-screenshot-btn').addEventListener('click', () => {
+    if (!document.getElementById('payment-done-checkbox').checked) return;
+    document.getElementById('step-payment').classList.add('hidden');
+    document.getElementById('step-screenshot').classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  // Save QR Code PNG
+  document.getElementById('save-qr-btn').addEventListener('click', () => {
+    const img = document.getElementById('upi-qr-img');
+    if (!img || !img.src) return;
+    const a = document.createElement('a');
+    a.href = img.src;
+    a.download = `malgudi-upi-qr-${currentPaymentSession ? currentPaymentSession.bookingId : 'pass'}.png`;
+    a.click();
+  });
+
+  // Copy UPI ID
+  async function copyUpiId(triggerBtn) {
+    const upiId = document.getElementById('upi-id-text').textContent.trim();
+    try {
+      await navigator.clipboard.writeText(upiId);
+      const orig = triggerBtn.textContent;
+      triggerBtn.textContent = '✓ Copied!';
+      setTimeout(() => { triggerBtn.textContent = orig; }, 1800);
+    } catch {
+      alert(`UPI ID: ${upiId}`);
+    }
+  }
+  document.getElementById('copy-upi-btn').addEventListener('click', (e) => copyUpiId(e.currentTarget));
+  document.getElementById('copy-upi-pill').addEventListener('click', (e) => copyUpiId(e.currentTarget));
+
+  // Screenshot preview
+  document.getElementById('screenshotInput').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    const wrap = document.getElementById('ss-preview-wrap');
+    const preview = document.getElementById('ss-preview');
+    if (file) {
+      preview.src = URL.createObjectURL(file);
+      wrap.classList.remove('hidden');
+    } else {
+      wrap.classList.add('hidden');
+    }
+  });
+
+  // Step 3: Submit Screenshot ONLY & Send to Owner on WhatsApp -> PENDING_VERIFICATION
   document.getElementById('proof-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     clearAlert();
     if (!currentPaymentSession) return;
 
-    const ref = document.getElementById('paymentReference').value.trim();
-    if (ref.length < 6) {
-      return showAlert('Please enter a valid Razorpay Payment ID or transaction reference.');
+    const fileInput = document.getElementById('screenshotInput');
+    if (!fileInput.files || !fileInput.files[0]) {
+      return showAlert('Please attach your UPI payment screenshot before submitting to the owner.');
     }
 
     const btn = document.getElementById('submit-proof-btn');
     btn.disabled = true;
-    btn.textContent = 'Submitting for Verification...';
+    btn.textContent = 'Uploading Screenshot & Opening WhatsApp...';
 
     try {
       const fd = new FormData();
       fd.append('paymentToken', currentPaymentSession.paymentToken);
-      fd.append('paymentReference', ref);
-      fd.append('amountPaid', document.getElementById('sub-amount').value);
-
-      const fileInput = document.getElementById('screenshotInput');
-      if (fileInput.files && fileInput.files[0]) {
-        fd.append('screenshot', fileInput.files[0]);
-      }
+      fd.append('amountPaid', String(currentPaymentSession.totalAmount));
+      fd.append('screenshot', fileInput.files[0]);
 
       const res = await fetch(`/api/bookings/${encodeURIComponent(currentPaymentSession.bookingId)}/submit-proof`, {
         method: 'POST',
@@ -319,19 +412,25 @@
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Could not submit payment details.');
+        throw new Error(data.error || 'Could not submit payment screenshot.');
       }
 
+      stopPaymentTimer();
       document.getElementById('proof-form').classList.add('hidden');
       const pendingBox = document.getElementById('pending-box');
       pendingBox.classList.remove('hidden');
       document.getElementById('track-ticket-btn').href = data.ticketUrl || `/ticket.html?id=${encodeURIComponent(currentPaymentSession.bookingId)}&phone=${encodeURIComponent(currentPaymentSession.bookerPhone)}`;
       document.getElementById('open-owner-wa-btn').href = data.ownerWhatsappUrl || '#';
-      showAlert('Your payment will be manually verified by our team. Your booking is not confirmed until approval.', false);
+
+      if (data.ownerWhatsappUrl) {
+        window.open(data.ownerWhatsappUrl, '_blank', 'noopener,noreferrer');
+      }
+
+      showAlert('Screenshot submitted! Send the WhatsApp message to the owner for 1-click approval.', false);
     } catch (err) {
       showAlert(err.message);
       btn.disabled = false;
-      btn.textContent = 'Submit Payment for Manual Verification →';
+      btn.textContent = '📲 Submit to Owner on WhatsApp →';
     }
   });
 

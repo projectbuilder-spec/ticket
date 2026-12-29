@@ -289,6 +289,18 @@
         </form>
       </section>
 
+      <!-- Screenshot-Only 1-Click Approval Queue -->
+      <section class="card" style="margin-bottom: 24px; border: 1px solid var(--gold);">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+          <div>
+            <h2 class="section-title" style="margin:0;">📸 Screenshot Approvals (Line-by-Line)</h2>
+            <p class="section-sub" style="margin:4px 0 0;">Shows only bookings with payment screenshot attached. Click Approve to issue ticket &amp; send directly to consumer WhatsApp.</p>
+          </div>
+          <span class="status-pill status-PENDING_VERIFICATION" id="ss-queue-count">0 Pending</span>
+        </div>
+        <div id="ss-approval-list" style="display:grid; gap:10px;"></div>
+      </section>
+
       <!-- Bookings Search, Export & Management Table -->
       <section class="card">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px;">
@@ -380,8 +392,76 @@
           document.getElementById('ev-date').value = data.eventConfig.dateLabel || '';
         }
         renderInventory(data.tiers || []);
+        renderScreenshotQueue(data.bookings || []);
         renderBookings(data.bookings || []);
         loadCoupons();
+      }
+
+      function renderScreenshotQueue(bookings) {
+        const listEl = document.getElementById('ss-approval-list');
+        const countEl = document.getElementById('ss-queue-count');
+        const pendingWithSs = bookings.filter(
+          (b) => b.status === 'PENDING_VERIFICATION' && b.hasScreenshot
+        );
+        countEl.textContent = `${pendingWithSs.length} Pending`;
+
+        if (pendingWithSs.length === 0) {
+          listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:14px;font-size:0.86rem;">No pending screenshot approvals right now.</div>';
+          return;
+        }
+
+        listEl.innerHTML = pendingWithSs.map((b) => {
+          const itemsStr = b.items.map((i) => `${i.name} × ${i.qty}`).join(', ');
+          return `
+            <div style="display:grid; grid-template-columns: 1fr auto; gap:12px; align-items:center; background:rgba(0,0,0,0.35); border:1px solid rgba(212,175,55,0.28); border-radius:12px; padding:12px 14px;">
+              <div style="display:grid; gap:3px; font-size:0.86rem;">
+                <div><strong style="color:var(--gold);">${b.id}</strong> • <strong>${b.booker_name}</strong> (+91 ${b.booker_phone})</div>
+                <div>Passes: <strong>${itemsStr}</strong> (${b.total_guests} guests) • Amount: <strong style="color:#86efac;">₹${Number(b.total_amount).toLocaleString('en-IN')}</strong></div>
+                <div style="font-size:0.75rem; color:var(--text-muted);">Email: ${b.booker_email} • Submitted: ${new Date(b.payment_submitted_at || b.created_at).toLocaleString()}</div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <button type="button" class="btn-outline ss-q-view" data-id="${b.id}" style="padding:7px 12px; font-size:0.78rem;">👁 View SS</button>
+                <button type="button" class="btn-gold ss-q-approve" data-id="${b.id}" style="width:auto; padding:8px 14px; font-size:0.8rem;">✅ Approve &amp; Send WA</button>
+                <button type="button" class="btn-outline ss-q-reject" data-id="${b.id}" style="padding:7px 11px; font-size:0.78rem; border-color:#ef4444; color:#fca5a5;">✕ Reject</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('.ss-q-view').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.getElementById('modal-title').textContent = `Payment Screenshot • ${btn.dataset.id}`;
+            document.getElementById('modal-img').src = `/api/admin/bookings/${encodeURIComponent(btn.dataset.id)}/screenshot?t=${Date.now()}`;
+            document.getElementById('screenshot-modal').classList.remove('hidden');
+          });
+        });
+
+        listEl.querySelectorAll('.ss-q-approve').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            btn.textContent = 'Approving...';
+            const res = await fetch(`/api/admin/bookings/${encodeURIComponent(btn.dataset.id)}/approve`, { method: 'POST' });
+            const out = await res.json();
+            if (!res.ok) alert(out.error || 'Approval failed');
+            else if (out.whatsappUrl) window.open(out.whatsappUrl, '_blank');
+            loadDashboard();
+          });
+        });
+
+        listEl.querySelectorAll('.ss-q-reject').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const reason = prompt('Reason for rejection:', 'Invalid payment screenshot');
+            if (reason === null) return;
+            const res = await fetch(`/api/admin/bookings/${encodeURIComponent(btn.dataset.id)}/reject`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ reason }),
+            });
+            const out = await res.json();
+            if (!res.ok) alert(out.error || 'Rejection failed');
+            loadDashboard();
+          });
+        });
       }
 
       function renderInventory(tiers) {

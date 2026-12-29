@@ -1101,7 +1101,7 @@ app.post('/api/bookings/init', bookingInitLimiter, async (req, res) => {
 
     const bookingId = generateBookingId();
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + 5 * 60 * 1000); // 5-minute payment window
+    const expiresAt = new Date(now.getTime() + 15 * 60 * 1000); // 15-minute payment window
 
     await createBooking({
       id: bookingId,
@@ -1213,15 +1213,18 @@ app.post(
         return res.status(409).json({ error: `Payment proof already submitted (Current status: ${booking.status}).` });
       }
 
-      const cleanRef = String(paymentReference || utrNumber || '').trim();
-      if (cleanRef.length < 6 || cleanRef.length > 64) {
-        return res.status(400).json({ error: 'Please enter a valid Razorpay payment ID or transaction reference (6-64 characters).' });
+      const rawRef = String(paymentReference || utrNumber || '').trim();
+      if (!req.file && (rawRef.length < 6 || rawRef.length > 64)) {
+        return res.status(400).json({ error: 'Please attach a payment screenshot or enter a valid UPI transaction reference (6-64 characters).' });
       }
+      const cleanRef = rawRef.length >= 6 ? rawRef : `SS-${bookingId}`;
 
       // Prevent duplicate payment reference across different bookings
-      const existingBookingId = await findBookingIdByUtr(cleanRef);
-      if (existingBookingId && existingBookingId !== booking.id) {
-        return res.status(409).json({ error: 'This Razorpay payment ID / transaction reference has already been submitted for another booking.' });
+      if (rawRef.length >= 6) {
+        const existingBookingId = await findBookingIdByUtr(cleanRef);
+        if (existingBookingId && existingBookingId !== booking.id) {
+          return res.status(409).json({ error: 'This payment reference has already been submitted for another booking.' });
+        }
       }
 
       let screenshotBase64 = null;
@@ -1508,13 +1511,19 @@ app.get('/api/owner-quick-approve', async (req, res) => {
     let updatedBooking = booking;
     if (booking.status !== 'APPROVED') {
       const ticketSignature = signTicket(booking.id, booking.booker_phone, booking.total_amount);
+      const items = JSON.parse(booking.items_json || '[]');
+      const tickets = Array.isArray(booking.tickets) && booking.tickets.length > 0
+        ? booking.tickets
+        : generateAttendeeTickets(booking, items);
       updatedBooking = await updateBooking(booking.id, {
         status: 'APPROVED',
         verified_at: new Date().toISOString(),
         verified_by: 'OWNER_WHATSAPP_1CLICK',
         ticket_signature: ticketSignature,
+        tickets,
         rejection_reason: null,
       });
+      await adjustTierSoldCount(items, 1);
     }
 
     const origin = `${req.protocol}://${req.get('host')}`;
