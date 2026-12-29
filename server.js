@@ -1265,7 +1265,7 @@ app.post(
       });
       const reviewUrl = `${origin}/api/owner-review?token=${encodeURIComponent(approveToken)}`;
 
-      const ownerWhatsapp = await getSetting('owner_whatsapp', process.env.OWNER_WHATSAPP || '917795803100');
+      const ownerWhatsapp = await getSetting('owner_whatsapp', process.env.OWNER_WHATSAPP || '919164803100');
       const ownerMsg = buildOwnerNotificationMessage(updatedBooking, reviewUrl);
       const ownerWhatsappUrl = buildWhatsAppUrl(ownerWhatsapp, ownerMsg);
 
@@ -1704,7 +1704,7 @@ app.get('/api/admin/dashboard', requireAdmin, async (req, res) => {
     settings: {
       ownerUpiId: await getSetting('owner_upi_id', process.env.OWNER_UPI_ID || 'mamathadhatri@ybl'),
       ownerName: await getSetting('owner_name', process.env.OWNER_NAME || 'Malgudi Events'),
-      ownerWhatsapp: await getSetting('owner_whatsapp', process.env.OWNER_WHATSAPP || '917795803100'),
+      ownerWhatsapp: await getSetting('owner_whatsapp', process.env.OWNER_WHATSAPP || '919164803100'),
       bankAccount: await getSetting('bank_account', '19152210013536'),
       bankIfsc: await getSetting('bank_ifsc', 'CNRB0011900'),
       smtpConfigured: isSmtpConfigured(),
@@ -2148,7 +2148,7 @@ app.post('/api/admin/settings', requireAdmin, async (req, res) => {
     return res.status(400).json({ error: 'Please enter a valid payee name.' });
   }
   if (cleanWa && cleanWa.length < 10) {
-    return res.status(400).json({ error: 'Please enter a valid Owner WhatsApp number (e.g. 917795803100).' });
+    return res.status(400).json({ error: 'Please enter a valid Owner WhatsApp number (e.g. 919164803100).' });
   }
 
   await setSetting('owner_upi_id', cleanUpi);
