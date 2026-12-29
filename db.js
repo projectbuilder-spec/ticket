@@ -1,11 +1,21 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
+const { createClient } = require('@supabase/supabase-js');
 
 const IS_VERCEL = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const SUPABASE_URL = process.env.SUPABASE_URL || '';
+const SUPABASE_KEY =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_KEY ||
+  process.env.SUPABASE_ANON_KEY ||
+  '';
+const USE_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_KEY);
+const supabase = USE_SUPABASE ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
 const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
-const USE_KV = Boolean(KV_URL && KV_TOKEN);
+const USE_KV = !USE_SUPABASE && Boolean(KV_URL && KV_TOKEN);
 
 const DEFAULT_EVENT_CONFIG = {
   eventName: 'Malgudi Events — New Year Celebration 2027',
@@ -153,6 +163,15 @@ async function kvCommand(args) {
 }
 
 async function getSetting(key, fallback = '') {
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('settings')
+      .select('value')
+      .eq('key', key)
+      .maybeSingle();
+    if (error) throw new Error(`Supabase getSetting error: ${error.message}`);
+    return data && data.value !== undefined && data.value !== null ? data.value : fallback;
+  }
   if (USE_KV) {
     const val = await kvCommand(['GET', `setting:${key}`]);
     return val !== null && val !== undefined ? val : fallback;
@@ -162,6 +181,13 @@ async function getSetting(key, fallback = '') {
 }
 
 async function setSetting(key, value) {
+  if (USE_SUPABASE) {
+    const { error } = await supabase
+      .from('settings')
+      .upsert({ key, value: String(value) }, { onConflict: 'key' });
+    if (error) throw new Error(`Supabase setSetting error: ${error.message}`);
+    return;
+  }
   if (USE_KV) {
     await kvCommand(['SET', `setting:${key}`, String(value)]);
     return;
@@ -224,6 +250,15 @@ async function adjustTierSoldCount(items, deltaSign = 1) {
 }
 
 async function createBooking(booking) {
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('bookings')
+      .insert(booking)
+      .select()
+      .single();
+    if (error) throw new Error(`Supabase createBooking error: ${error.message}`);
+    return data;
+  }
   if (USE_KV) {
     await kvCommand(['SET', `booking:${booking.id}`, JSON.stringify(booking)]);
     await kvCommand(['LPUSH', 'bookings:ids', booking.id]);
@@ -237,6 +272,15 @@ async function createBooking(booking) {
 
 async function getBooking(bookingId) {
   if (!bookingId) return null;
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('bookings')
+      .select('*')
+      .eq('id', bookingId)
+      .maybeSingle();
+    if (error) throw new Error(`Supabase getBooking error: ${error.message}`);
+    return data || null;
+  }
   if (USE_KV) {
     const raw = await kvCommand(['GET', `booking:${bookingId}`]);
     return raw ? JSON.parse(raw) : null;
@@ -246,6 +290,16 @@ async function getBooking(bookingId) {
 }
 
 async function updateBooking(bookingId, patch) {
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('bookings')
+      .update(patch)
+      .eq('id', bookingId)
+      .select()
+      .maybeSingle();
+    if (error) throw new Error(`Supabase updateBooking error: ${error.message}`);
+    return data || null;
+  }
   const existing = await getBooking(bookingId);
   if (!existing) return null;
   const updated = { ...existing, ...patch };
@@ -293,6 +347,15 @@ async function updateBooking(bookingId, patch) {
 
 async function findBookingIdByMerchantOrderId(merchantOrderId) {
   if (!merchantOrderId) return null;
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('bookings')
+      .select('id')
+      .eq('merchant_order_id', merchantOrderId)
+      .maybeSingle();
+    if (error) throw new Error(`Supabase findBookingIdByMerchantOrderId error: ${error.message}`);
+    return data ? data.id : null;
+  }
   if (USE_KV) {
     return await kvCommand(['GET', `pp_order:${merchantOrderId}`]);
   }
@@ -302,6 +365,15 @@ async function findBookingIdByMerchantOrderId(merchantOrderId) {
 
 async function findBookingIdByTransactionId(txnId) {
   if (!txnId) return null;
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('bookings')
+      .select('id')
+      .eq('phonepe_transaction_id', txnId)
+      .maybeSingle();
+    if (error) throw new Error(`Supabase findBookingIdByTransactionId error: ${error.message}`);
+    return data ? data.id : null;
+  }
   if (USE_KV) {
     return await kvCommand(['GET', `pp_txn:${txnId}`]);
   }
@@ -312,6 +384,15 @@ async function findBookingIdByTransactionId(txnId) {
 async function findBookingIdByTicketId(ticketId) {
   if (!ticketId) return null;
   const clean = String(ticketId).trim().toUpperCase();
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('bookings')
+      .select('id, tickets')
+      .contains('tickets', [{ ticketId: clean }])
+      .maybeSingle();
+    if (error) throw new Error(`Supabase findBookingIdByTicketId error: ${error.message}`);
+    return data ? data.id : null;
+  }
   if (USE_KV) {
     return await kvCommand(['GET', `tkt:${clean}`]);
   }
@@ -321,6 +402,15 @@ async function findBookingIdByTicketId(ticketId) {
 
 async function findBookingIdByUtr(utrNumber) {
   if (!utrNumber) return null;
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('bookings')
+      .select('id')
+      .eq('utr_number', utrNumber)
+      .maybeSingle();
+    if (error) throw new Error(`Supabase findBookingIdByUtr error: ${error.message}`);
+    return data ? data.id : null;
+  }
   if (USE_KV) {
     return await kvCommand(['GET', `utr:${utrNumber}`]);
   }
@@ -330,7 +420,15 @@ async function findBookingIdByUtr(utrNumber) {
 
 async function listBookings(statusFilter = 'ALL') {
   let rows = [];
-  if (USE_KV) {
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('bookings')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(1000);
+    if (error) throw new Error(`Supabase listBookings error: ${error.message}`);
+    rows = data || [];
+  } else if (USE_KV) {
     const ids = (await kvCommand(['LRANGE', 'bookings:ids', 0, 1000])) || [];
     const seen = new Set();
     for (const id of ids) {
@@ -404,6 +502,11 @@ async function logAudit({ bookingId = null, action, actor, details = '', ipAddre
     ip_address: ipAddress,
     created_at: new Date().toISOString(),
   };
+  if (USE_SUPABASE) {
+    const { error } = await supabase.from('audit_logs').insert(entry);
+    if (error) console.error('Supabase logAudit error:', error.message);
+    return;
+  }
   if (USE_KV) {
     await kvCommand(['LPUSH', 'audit:logs', JSON.stringify(entry)]);
     await kvCommand(['LTRIM', 'audit:logs', 0, 999]);
@@ -420,7 +523,39 @@ const DEFAULT_COUPONS = [
   { code: 'FAMILY10', discountPercent: 10, active: true, maxUses: null, usedCount: 0, note: 'Boss Family 10% Off', createdAt: '2026-12-29T00:00:00.000Z' },
 ];
 
+function fromSupabaseCoupon(row) {
+  if (!row) return null;
+  return {
+    code: row.code,
+    discountPercent: row.discount_percent,
+    maxUses: row.max_uses,
+    usedCount: row.used_count || 0,
+    note: row.note || '',
+    active: row.active !== false,
+    createdAt: row.created_at,
+  };
+}
+
 async function ensureDefaultCoupons() {
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase.from('coupons').select('code').limit(1);
+    if (error) throw new Error(`Supabase ensureDefaultCoupons error: ${error.message}`);
+    if (!data || data.length === 0) {
+      await supabase.from('coupons').upsert(
+        DEFAULT_COUPONS.map((c) => ({
+          code: c.code,
+          discount_percent: c.discountPercent,
+          max_uses: c.maxUses,
+          used_count: c.usedCount || 0,
+          note: c.note,
+          active: c.active,
+          created_at: c.createdAt,
+        })),
+        { onConflict: 'code' }
+      );
+    }
+    return;
+  }
   if (USE_KV) {
     const initialized = await kvCommand(['GET', 'coupons:seeded']);
     if (!initialized) {
@@ -446,6 +581,15 @@ async function getCoupon(code) {
   await ensureDefaultCoupons();
   const clean = String(code || '').trim().toUpperCase();
   if (!clean) return null;
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('coupons')
+      .select('*')
+      .eq('code', clean)
+      .maybeSingle();
+    if (error) throw new Error(`Supabase getCoupon error: ${error.message}`);
+    return fromSupabaseCoupon(data);
+  }
   if (USE_KV) {
     const raw = await kvCommand(['GET', `coupon:${clean}`]);
     return raw ? JSON.parse(raw) : null;
@@ -458,6 +602,26 @@ async function upsertCoupon(coupon) {
   await ensureDefaultCoupons();
   const clean = String(coupon.code || '').trim().toUpperCase();
   const normalized = { ...coupon, code: clean };
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('coupons')
+      .upsert(
+        {
+          code: clean,
+          discount_percent: normalized.discountPercent,
+          max_uses: normalized.maxUses ?? null,
+          used_count: normalized.usedCount || 0,
+          note: normalized.note || '',
+          active: normalized.active !== false,
+          created_at: normalized.createdAt || new Date().toISOString(),
+        },
+        { onConflict: 'code' }
+      )
+      .select()
+      .single();
+    if (error) throw new Error(`Supabase upsertCoupon error: ${error.message}`);
+    return fromSupabaseCoupon(data);
+  }
   if (USE_KV) {
     await kvCommand(['SET', `coupon:${clean}`, JSON.stringify(normalized)]);
     await kvCommand(['SADD', 'coupons:codes', clean]);
@@ -471,6 +635,14 @@ async function upsertCoupon(coupon) {
 
 async function listCoupons() {
   await ensureDefaultCoupons();
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('coupons')
+      .select('*')
+      .order('discount_percent', { ascending: true });
+    if (error) throw new Error(`Supabase listCoupons error: ${error.message}`);
+    return (data || []).map(fromSupabaseCoupon);
+  }
   if (USE_KV) {
     const codes = (await kvCommand(['SMEMBERS', 'coupons:codes'])) || [];
     const list = [];
@@ -486,6 +658,11 @@ async function listCoupons() {
 
 async function deleteCoupon(code) {
   const clean = String(code || '').trim().toUpperCase();
+  if (USE_SUPABASE) {
+    const { error } = await supabase.from('coupons').delete().eq('code', clean);
+    if (error) throw new Error(`Supabase deleteCoupon error: ${error.message}`);
+    return;
+  }
   if (USE_KV) {
     await kvCommand(['DEL', `coupon:${clean}`]);
     await kvCommand(['SREM', 'coupons:codes', clean]);
@@ -500,6 +677,7 @@ async function deleteCoupon(code) {
 
 module.exports = {
   IS_VERCEL,
+  USE_SUPABASE,
   USE_KV,
   DEFAULT_EVENT_CONFIG,
   DEFAULT_TIERS,
