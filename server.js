@@ -446,25 +446,15 @@ function buildWhatsAppUrl(phone, message) {
 }
 
 function buildOwnerNotificationMessage(booking, reviewUrl) {
-  const items = JSON.parse(booking.items_json);
-  const passLines = items.map((i) => `• ${i.name} × ${i.qty}`).join('\n');
   return [
-    '💰 *NEW PAYMENT RECEIVED — MALGUDI NY 2027* 💰',
-    `🧾 *Booking ID:* ${booking.id}`,
-    `👤 *Buyer:* ${booking.booker_name}`,
-    `📱 *Mobile:* +91 ${booking.booker_phone}`,
-    `📧 *Email:* ${booking.booker_email}`,
-    booking.guest_names ? `👥 *Co-Guests:* ${booking.guest_names}` : null,
+    '🔐 *MALGUDI EVENTS NY 2027 — APPROVAL LINK* 🔐',
+    `Booking ID: *${booking.id}*`,
+    `Guest: *${booking.booker_name}* (+91 ${booking.booker_phone})`,
+    `Amount: *₹${Number(booking.total_amount).toLocaleString('en-IN')}*`,
     '',
-    '*Passes:*',
-    passLines,
-    `💵 *Amount Paid:* ₹${Number(booking.total_amount).toLocaleString('en-IN')}`,
-    '',
-    '📸 *View Payment Screenshot & Click Generate Ticket:*',
+    '👇 *Tap link & unlock with Owner Password or Fingerprint to view screenshot & approve/disapprove:*',
     reviewUrl,
-  ]
-    .filter(Boolean)
-    .join('\n');
+  ].join('\n');
 }
 
 async function sendWhatsAppCloudIfConfigured(phone, message) {
@@ -1266,12 +1256,17 @@ app.post(
       const reviewUrl = `${origin}/api/owner-review?token=${encodeURIComponent(approveToken)}`;
 
       const ownerWhatsapp = await getSetting('owner_whatsapp', process.env.OWNER_WHATSAPP || '919164803100');
+      const owner2Whatsapp = await getSetting('owner2_whatsapp', process.env.OWNER2_WHATSAPP || '917795803100');
       const ownerMsg = buildOwnerNotificationMessage(updatedBooking, reviewUrl);
       const ownerWhatsappUrl = buildWhatsAppUrl(ownerWhatsapp, ownerMsg);
+      const owner2WhatsappUrl = buildWhatsAppUrl(owner2Whatsapp, ownerMsg);
 
       let ownerCloudResult = { sent: false, mode: 'wa_me_link' };
       try {
         ownerCloudResult = await sendWhatsAppCloudIfConfigured(ownerWhatsapp, ownerMsg);
+        if (owner2Whatsapp && owner2Whatsapp !== ownerWhatsapp) {
+          await sendWhatsAppCloudIfConfigured(owner2Whatsapp, ownerMsg);
+        }
       } catch (waErr) {
         console.error('Owner WhatsApp Cloud API warning:', waErr.message);
       }
@@ -1289,6 +1284,7 @@ app.post(
         status: 'PENDING_VERIFICATION',
         ticketUrl,
         ownerWhatsappUrl,
+        owner2WhatsappUrl,
         ownerCloudResult,
         message: 'Your payment will be manually verified by our team. Your booking is not confirmed until approval.',
       });
@@ -1344,28 +1340,43 @@ app.get('/api/owner-review', async (req, res) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Owner Portal Security Check • ${booking.id}</title>
+  <title>Owner Security Check • ${booking.id}</title>
   <style>
-    body { background:#0b0406; color:#fff8eb; font-family:system-ui,sans-serif; display:grid; place-items:center; min-height:100vh; margin:0; padding:16px; }
-    .box { max-width:420px; width:100%; background:#1c0b10; border:2px solid #f5c542; border-radius:18px; padding:24px; text-align:center; }
-    input { width:100%; box-sizing:border-box; padding:12px; border-radius:10px; border:1px solid #d4af37; background:#0b0406; color:#fff; font-size:1rem; margin:8px 0; }
-    button { width:100%; background:linear-gradient(90deg,#c9971c,#f5c542); color:#1a070b; border:none; font-weight:800; padding:13px; border-radius:12px; font-size:1rem; cursor:pointer; margin-top:8px; }
-    .err { color:#fca5a5; font-size:0.85rem; margin-top:10px; }
+    body { background:linear-gradient(180deg,#f8fafc,#eef2ff); color:#0f172a; font-family:system-ui,sans-serif; display:grid; place-items:center; min-height:100vh; margin:0; padding:16px; }
+    .box { max-width:420px; width:100%; background:#ffffff; border:1px solid #e2e8f0; border-radius:18px; padding:24px; text-align:center; box-shadow:0 12px 32px rgba(15,23,42,0.08); }
+    input { width:100%; box-sizing:border-box; padding:11px 12px; border-radius:10px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-size:0.95rem; margin:6px 0; }
+    .btn { width:100%; background:linear-gradient(135deg,#1e1b4b,#4338ca); color:#ffffff; border:none; font-weight:700; padding:12px; border-radius:10px; font-size:0.95rem; cursor:pointer; margin-top:8px; }
+    .btn-bio { width:100%; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; font-weight:700; padding:12px; border-radius:10px; font-size:0.95rem; cursor:pointer; margin-top:10px; }
+    .err { color:#dc2626; font-size:0.85rem; margin-top:10px; }
   </style>
 </head>
 <body>
   <div class="box">
-    <div style="font-size:2.2rem;">🔐</div>
-    <h2 style="color:#f5c542;margin:8px 0;">Owner Portal Security</h2>
-    <p style="color:#d2bfa3;font-size:0.9rem;">Sign in with your Owner Portal credentials to view the payment screenshot and approve or disapprove <strong>${booking.id}</strong>.</p>
+    <div style="font-size:2rem;">🔐</div>
+    <h2 style="color:#0f172a;margin:8px 0;">Owner Approval Security</h2>
+    <p style="color:#64748b;font-size:0.88rem;">Unlock with Owner Password or Fingerprint to review <strong>${booking.id}</strong>.</p>
     <form id="vf">
       <input id="un" type="text" required value="owner" placeholder="Owner Username" />
       <input id="pw" type="password" required placeholder="Owner Password" />
-      <button type="submit">Unlock Owner Review →</button>
+      <button type="submit" class="btn">Unlock with Password →</button>
     </form>
+    <button type="button" id="bio-btn" class="btn-bio">👆 Unlock with Fingerprint / Biometrics</button>
     <div id="err" class="err"></div>
   </div>
   <script>
+    function b64ToBuf(b64) {
+      const bin = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr.buffer;
+    }
+    function bufToB64(buf) {
+      const arr = new Uint8Array(buf);
+      let s = '';
+      for (const b of arr) s += String.fromCharCode(b);
+      return btoa(s).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+    }
+
     document.getElementById('vf').addEventListener('submit', async (e) => {
       e.preventDefault();
       const err = document.getElementById('err');
@@ -1381,6 +1392,42 @@ app.get('/api/owner-review', async (req, res) => {
       const d = await r.json();
       if (!r.ok) { err.textContent = d.error || 'Invalid owner credentials'; return; }
       window.location.reload();
+    });
+
+    document.getElementById('bio-btn').addEventListener('click', async () => {
+      const err = document.getElementById('err');
+      err.textContent = '';
+      if (!window.PublicKeyCredential) {
+        err.textContent = 'Fingerprint / Biometrics not supported on this browser.';
+        return;
+      }
+      try {
+        const optRes = await fetch('/api/admin/webauthn/login-options', { method: 'POST' });
+        const opt = await optRes.json();
+        if (!optRes.ok) throw new Error(opt.error || 'No fingerprint registered yet. Sign in with password once in Owner Portal to enable.');
+        const cred = await navigator.credentials.get({
+          publicKey: {
+            challenge: b64ToBuf(opt.challenge),
+            allowCredentials: opt.allowCredentials.map((id) => ({ type: 'public-key', id: b64ToBuf(id) })),
+            userVerification: 'required',
+            timeout: 60000
+          }
+        });
+        const verifyRes = await fetch('/api/admin/webauthn/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            challengeToken: opt.challengeToken,
+            credentialId: bufToB64(cred.rawId),
+            authenticatorData: bufToB64(cred.response.authenticatorData)
+          })
+        });
+        const v = await verifyRes.json();
+        if (!verifyRes.ok) throw new Error(v.error || 'Fingerprint verification failed');
+        window.location.reload();
+      } catch (e) {
+        err.textContent = e.message || 'Biometric unlock failed';
+      }
     });
   </script>
 </body>
@@ -1668,6 +1715,101 @@ app.post('/api/admin/login', adminLoginLimiter, async (req, res) => {
 
 app.post('/api/admin/logout', (req, res) => {
   res.clearCookie('malgudi_admin_session');
+  res.json({ ok: true });
+});
+
+// WebAuthn Fingerprint / Biometric Registration & Login for Owners
+app.post('/api/admin/webauthn/register-options', requireAdmin, (req, res) => {
+  const challenge = crypto.randomBytes(32).toString('base64url');
+  const challengeToken = signToken({
+    purpose: 'webauthn_register',
+    challenge,
+    exp: Date.now() + 5 * 60 * 1000,
+  });
+  res.json({ challenge, challengeToken });
+});
+
+app.post('/api/admin/webauthn/register', requireAdmin, async (req, res) => {
+  const { challengeToken, credentialId } = req.body || {};
+  const payload = verifyToken(challengeToken);
+  if (!payload || payload.purpose !== 'webauthn_register') {
+    return res.status(400).json({ error: 'Invalid or expired registration challenge.' });
+  }
+  const cleanId = String(credentialId || '').trim();
+  if (!cleanId) return res.status(400).json({ error: 'Missing credentialId.' });
+
+  const raw = await getSetting('owner_webauthn_creds', '[]');
+  let creds = [];
+  try { creds = JSON.parse(raw); } catch { creds = []; }
+  if (!Array.isArray(creds)) creds = [];
+  if (!creds.includes(cleanId)) creds.push(cleanId);
+  await setSetting('owner_webauthn_creds', JSON.stringify(creds));
+
+  await logAudit({
+    action: 'OWNER_BIOMETRIC_REGISTERED',
+    actor: req.adminUser,
+    ipAddress: getClientIp(req),
+  });
+  res.json({ ok: true, count: creds.length });
+});
+
+app.post('/api/admin/webauthn/login-options', async (req, res) => {
+  const raw = await getSetting('owner_webauthn_creds', '[]');
+  let creds = [];
+  try { creds = JSON.parse(raw); } catch { creds = []; }
+  if (!Array.isArray(creds) || creds.length === 0) {
+    return res.status(404).json({ error: 'No fingerprint registered yet. Sign in with password first to enable.' });
+  }
+  const challenge = crypto.randomBytes(32).toString('base64url');
+  const challengeToken = signToken({
+    purpose: 'webauthn_login',
+    challenge,
+    exp: Date.now() + 5 * 60 * 1000,
+  });
+  res.json({ challenge, challengeToken, allowCredentials: creds });
+});
+
+app.post('/api/admin/webauthn/login', adminLoginLimiter, async (req, res) => {
+  const { challengeToken, credentialId, authenticatorData } = req.body || {};
+  const payload = verifyToken(challengeToken);
+  if (!payload || payload.purpose !== 'webauthn_login') {
+    return res.status(403).json({ error: 'Invalid or expired biometric challenge.' });
+  }
+  const raw = await getSetting('owner_webauthn_creds', '[]');
+  let creds = [];
+  try { creds = JSON.parse(raw); } catch { creds = []; }
+  if (!Array.isArray(creds) || !creds.includes(String(credentialId || ''))) {
+    return res.status(403).json({ error: 'Unrecognized fingerprint credential.' });
+  }
+
+  // Verify User Present (UP) & User Verified (UV) flags in WebAuthn authenticatorData byte 32
+  try {
+    const authBuf = Buffer.from(String(authenticatorData || ''), 'base64url');
+    if (authBuf.length < 33 || (authBuf[32] & 0x05) !== 0x05) {
+      return res.status(403).json({ error: 'Biometric user verification flag missing.' });
+    }
+  } catch {
+    return res.status(400).json({ error: 'Invalid authenticatorData.' });
+  }
+
+  const sessionToken = signToken({
+    role: 'owner',
+    username: process.env.ADMIN_USERNAME || 'owner',
+    exp: Date.now() + 8 * 60 * 60 * 1000,
+  });
+
+  res.cookie('malgudi_admin_session', sessionToken, {
+    httpOnly: true,
+    sameSite: 'strict',
+    secure: process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL),
+    maxAge: 8 * 60 * 60 * 1000,
+  });
+
+  await logAudit({
+    action: 'ADMIN_BIOMETRIC_LOGIN_SUCCESS',
+    actor: 'owner_fingerprint',
+    ipAddress: getClientIp(req),
+  });
   res.json({ ok: true });
 });
 

@@ -95,6 +95,7 @@
         <a href="/" class="nav-btn">Public Booking</a>
         <a href="/poster.html" class="nav-btn">Event Poster &amp; QR</a>
         <a href="/ticket.html" class="nav-btn">Track Ticket</a>
+        <button id="enable-bio-btn" class="nav-btn hidden" type="button">👆 Enable Fingerprint</button>
         <button id="logout-btn" class="nav-btn hidden" type="button">Logout</button>
       </nav>
     </header>
@@ -114,6 +115,7 @@
           <input class="form-input" id="password" type="password" required placeholder="Enter owner password" />
         </div>
         <button type="submit" class="btn-gold">Sign In to Owner Dashboard</button>
+        <button type="button" id="bio-login-btn" class="btn-outline" style="width:100%; margin-top:10px; border-color:#059669; color:#065f46; background:#ecfdf5;">👆 Unlock with Fingerprint / Biometrics</button>
       </form>
     </section>
 
@@ -374,16 +376,19 @@
 
       async function loadDashboard() {
         const res = await fetch(`/api/admin/dashboard?status=${encodeURIComponent(currentFilter)}&search=${encodeURIComponent(currentSearch)}`);
+        const enableBioBtn = document.getElementById('enable-bio-btn');
         if (res.status === 401) {
           loginSection.classList.remove('hidden');
           dashSection.classList.add('hidden');
           logoutBtn.classList.add('hidden');
+          if (enableBioBtn) enableBioBtn.classList.add('hidden');
           return;
         }
         const data = await res.json();
         loginSection.classList.add('hidden');
         dashSection.classList.remove('hidden');
         logoutBtn.classList.remove('hidden');
+        if (enableBioBtn) enableBioBtn.classList.remove('hidden');
 
         document.getElementById('st-total').textContent = data.stats.totalBookings || 0;
         document.getElementById('st-approved').textContent = data.stats.approvedCount || 0;
@@ -893,6 +898,91 @@
           resEl.textContent = err.message;
         } finally {
           btn.disabled = false;
+        }
+      });
+
+      function b64ToBuf(b64) {
+        const bin = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return arr.buffer;
+      }
+      function bufToB64(buf) {
+        const arr = new Uint8Array(buf);
+        let s = '';
+        for (const b of arr) s += String.fromCharCode(b);
+        return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      document.getElementById('enable-bio-btn').addEventListener('click', async () => {
+        if (!window.PublicKeyCredential) {
+          return alert('Fingerprint / Biometric authentication is not supported in this browser.');
+        }
+        try {
+          const optRes = await fetch('/api/admin/webauthn/register-options', { method: 'POST' });
+          const opt = await optRes.json();
+          if (!optRes.ok) throw new Error(opt.error || 'Could not start biometric registration');
+          const cred = await navigator.credentials.create({
+            publicKey: {
+              challenge: b64ToBuf(opt.challenge),
+              rp: { name: 'Malgudi Events Owner Portal' },
+              user: { id: new Uint8Array(16), name: 'owner', displayName: 'Malgudi Events Owner' },
+              pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+              authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+              timeout: 60000
+            }
+          });
+          const regRes = await fetch('/api/admin/webauthn/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              challengeToken: opt.challengeToken,
+              credentialId: bufToB64(cred.rawId)
+            })
+          });
+          const reg = await regRes.json();
+          if (!regRes.ok) throw new Error(reg.error || 'Failed to save fingerprint');
+          alert('✅ Fingerprint / Biometric unlock enabled! Owners can now unlock approval links with fingerprint or password.');
+        } catch (err) {
+          alert(err.message || 'Could not register fingerprint.');
+        }
+      });
+
+      document.getElementById('bio-login-btn').addEventListener('click', async () => {
+        const errEl = document.getElementById('login-error');
+        errEl.classList.add('hidden');
+        if (!window.PublicKeyCredential) {
+          errEl.textContent = 'Fingerprint / Biometrics not supported on this browser.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        try {
+          const optRes = await fetch('/api/admin/webauthn/login-options', { method: 'POST' });
+          const opt = await optRes.json();
+          if (!optRes.ok) throw new Error(opt.error || 'No fingerprint registered yet.');
+          const cred = await navigator.credentials.get({
+            publicKey: {
+              challenge: b64ToBuf(opt.challenge),
+              allowCredentials: opt.allowCredentials.map((id) => ({ type: 'public-key', id: b64ToBuf(id) })),
+              userVerification: 'required',
+              timeout: 60000
+            }
+          });
+          const verifyRes = await fetch('/api/admin/webauthn/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              challengeToken: opt.challengeToken,
+              credentialId: bufToB64(cred.rawId),
+              authenticatorData: bufToB64(cred.response.authenticatorData)
+            })
+          });
+          const v = await verifyRes.json();
+          if (!verifyRes.ok) throw new Error(v.error || 'Fingerprint verification failed');
+          loadDashboard();
+        } catch (err) {
+          errEl.textContent = err.message || 'Biometric login failed';
+          errEl.classList.remove('hidden');
         }
       });
 

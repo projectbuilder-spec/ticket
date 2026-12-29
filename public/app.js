@@ -412,6 +412,8 @@
       pendingBox.classList.remove('hidden');
       document.getElementById('track-ticket-btn').href = data.ticketUrl || `/ticket.html?id=${encodeURIComponent(currentPaymentSession.bookingId)}&phone=${encodeURIComponent(currentPaymentSession.bookerPhone)}`;
       document.getElementById('open-owner-wa-btn').href = data.ownerWhatsappUrl || '#';
+      const owner2Btn = document.getElementById('open-owner2-wa-btn');
+      if (owner2Btn) owner2Btn.href = data.owner2WhatsappUrl || '#';
 
       if (data.ownerWhatsappUrl) {
         window.open(data.ownerWhatsappUrl, '_blank', 'noopener,noreferrer');
