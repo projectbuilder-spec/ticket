@@ -1892,7 +1892,10 @@ app.get('/api/admin/bookings/:bookingId/screenshot', requireAdmin, async (req, r
   }
 
   const buf = Buffer.from(booking.screenshot_base64, 'base64');
-  res.setHeader('Content-Type', booking.screenshot_mime || 'image/png');
+  res.setHeader('Content-Type', booking.screenshot_mime || 'image/jpeg');
+  if (req.query.download === 'jpg') {
+    res.setHeader('Content-Disposition', `attachment; filename="payment-proof-${booking.id}.jpg"`);
+  }
   res.setHeader('Cache-Control', 'no-store');
   res.send(buf);
 });

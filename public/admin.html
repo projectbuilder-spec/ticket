@@ -16,15 +16,16 @@
       margin-bottom: 24px;
     }
     .stat-box {
-      background: rgba(28, 11, 16, 0.9);
-      border: 1px solid var(--border-gold);
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
       border-radius: 14px;
       padding: 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
     .stat-val {
       font-size: 1.55rem;
       font-weight: 800;
-      color: var(--gold);
+      color: #1e1b4b;
     }
     .stat-lbl {
       font-size: 0.75rem;
@@ -39,11 +40,11 @@
     th, td {
       padding: 11px 9px;
       text-align: left;
-      border-bottom: 1px solid rgba(255,255,255,0.08);
+      border-bottom: 1px solid #e2e8f0;
       vertical-align: top;
     }
     th {
-      color: var(--gold);
+      color: #334155;
       font-size: 0.74rem;
       text-transform: uppercase;
       letter-spacing: 0.8px;
@@ -51,20 +52,22 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.82);
+      background: rgba(15, 23, 42, 0.65);
       display: grid;
       place-items: center;
       z-index: 50;
       padding: 20px;
     }
     .modal-card {
-      background: #1c0b10;
-      border: 1px solid var(--gold);
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid #e2e8f0;
       border-radius: 18px;
       max-width: 560px;
       width: 100%;
       padding: 22px;
       text-align: center;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
     }
     #qr-reader {
       width: 100%;
@@ -290,7 +293,7 @@
       </section>
 
       <!-- Screenshot-Only 1-Click Approval Queue -->
-      <section class="card" style="margin-bottom: 24px; border: 1px solid var(--gold);">
+      <section class="card" style="margin-bottom: 24px; border: 1px solid #f59e0b;">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
           <div>
             <h2 class="section-title" style="margin:0;">📸 Screenshot Approvals (Line-by-Line)</h2>
@@ -299,6 +302,18 @@
           <span class="status-pill status-PENDING_VERIFICATION" id="ss-queue-count">0 Pending</span>
         </div>
         <div id="ss-approval-list" style="display:grid; gap:10px;"></div>
+      </section>
+
+      <!-- Approved Guests & Attached Payment JPG Proofs -->
+      <section class="card" style="margin-bottom: 24px; border: 1px solid #a7f3d0;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+          <div>
+            <h2 class="section-title" style="margin:0;">✅ Approved Guests &amp; Payment Proofs (.jpg)</h2>
+            <p class="section-sub" style="margin:4px 0 0;">All approved customers with their name, phone number, amount paid, attached JPG screenshot, and WhatsApp E-Ticket resend.</p>
+          </div>
+          <span class="status-pill status-APPROVED" id="approved-list-count">0 Approved</span>
+        </div>
+        <div id="approved-guests-list" style="display:grid; gap:10px;"></div>
       </section>
 
       <!-- Bookings Search, Export & Management Table -->
@@ -393,8 +408,49 @@
         }
         renderInventory(data.tiers || []);
         renderScreenshotQueue(data.bookings || []);
+        renderApprovedGuests(data.bookings || []);
         renderBookings(data.bookings || []);
         loadCoupons();
+      }
+
+      function renderApprovedGuests(bookings) {
+        const listEl = document.getElementById('approved-guests-list');
+        const countEl = document.getElementById('approved-list-count');
+        const approved = bookings.filter(
+          (b) => b.status === 'APPROVED' || b.status === 'CONFIRMED'
+        );
+        countEl.textContent = `${approved.length} Approved`;
+
+        if (approved.length === 0) {
+          listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:14px;font-size:0.86rem;">No approved guests yet.</div>';
+          return;
+        }
+
+        listEl.innerHTML = approved.map((b) => {
+          const itemsStr = b.items.map((i) => `${i.name} × ${i.qty}`).join(', ');
+          const ssUrl = `/api/admin/bookings/${encodeURIComponent(b.id)}/screenshot`;
+          const ssJpgUrl = `${ssUrl}?download=jpg`;
+          return `
+            <div style="display:grid; grid-template-columns: auto 1fr auto; gap:14px; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px;">
+              <div>
+                ${
+                  b.hasScreenshot
+                    ? `<a href="${ssUrl}" target="_blank" title="View Full Image"><img src="${ssUrl}" alt="Payment Proof ${b.id}" style="width:64px; height:64px; object-fit:cover; border-radius:8px; border:1px solid #cbd5e1;" /></a>`
+                    : `<div style="width:64px; height:64px; border-radius:8px; background:#e2e8f0; display:grid; place-items:center; font-size:0.68rem; color:#64748b; text-align:center;">No Image</div>`
+                }
+              </div>
+              <div style="display:grid; gap:3px; font-size:0.86rem; color:#0f172a;">
+                <div><strong>${b.booker_name}</strong> • <span style="color:#334155;">+91 ${b.booker_phone}</span> • <strong style="color:#059669;">₹${Number(b.total_amount).toLocaleString('en-IN')}</strong></div>
+                <div style="font-size:0.8rem; color:#475569;">ID: <strong>${b.id}</strong> • Passes: <strong>${itemsStr}</strong> (${b.total_guests} guests)</div>
+                <div style="font-size:0.74rem; color:#64748b;">Email: ${b.booker_email}</div>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                ${b.hasScreenshot ? `<a href="${ssJpgUrl}" class="btn-outline" style="padding:6px 10px; font-size:0.75rem;">⬇ Proof .JPG</a>` : ''}
+                ${b.whatsappUrl ? `<a href="${b.whatsappUrl}" target="_blank" class="btn-gold" style="width:auto; padding:7px 12px; font-size:0.76rem; text-decoration:none; background:#059669;">📲 Send E-Ticket WA</a>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
       }
 
       function renderScreenshotQueue(bookings) {
@@ -413,16 +469,16 @@
         listEl.innerHTML = pendingWithSs.map((b) => {
           const itemsStr = b.items.map((i) => `${i.name} × ${i.qty}`).join(', ');
           return `
-            <div style="display:grid; grid-template-columns: 1fr auto; gap:12px; align-items:center; background:rgba(0,0,0,0.35); border:1px solid rgba(212,175,55,0.28); border-radius:12px; padding:12px 14px;">
-              <div style="display:grid; gap:3px; font-size:0.86rem;">
-                <div><strong style="color:var(--gold);">${b.id}</strong> • <strong>${b.booker_name}</strong> (+91 ${b.booker_phone})</div>
-                <div>Passes: <strong>${itemsStr}</strong> (${b.total_guests} guests) • Amount: <strong style="color:#86efac;">₹${Number(b.total_amount).toLocaleString('en-IN')}</strong></div>
-                <div style="font-size:0.75rem; color:var(--text-muted);">Email: ${b.booker_email} • Submitted: ${new Date(b.payment_submitted_at || b.created_at).toLocaleString()}</div>
+            <div style="display:grid; grid-template-columns: 1fr auto; gap:12px; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px;">
+              <div style="display:grid; gap:3px; font-size:0.86rem; color:#0f172a;">
+                <div><strong>${b.id}</strong> • <strong>${b.booker_name}</strong> (+91 ${b.booker_phone})</div>
+                <div>Passes: <strong>${itemsStr}</strong> (${b.total_guests} guests) • Amount: <strong style="color:#059669;">₹${Number(b.total_amount).toLocaleString('en-IN')}</strong></div>
+                <div style="font-size:0.75rem; color:#64748b;">Email: ${b.booker_email} • Submitted: ${new Date(b.payment_submitted_at || b.created_at).toLocaleString()}</div>
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                <button type="button" class="btn-outline ss-q-view" data-id="${b.id}" style="padding:7px 12px; font-size:0.78rem;">👁 View SS</button>
-                <button type="button" class="btn-gold ss-q-approve" data-id="${b.id}" style="width:auto; padding:8px 14px; font-size:0.8rem;">✅ Approve &amp; Send WA</button>
-                <button type="button" class="btn-outline ss-q-reject" data-id="${b.id}" style="padding:7px 11px; font-size:0.78rem; border-color:#ef4444; color:#fca5a5;">✕ Reject</button>
+                <button type="button" class="btn-outline ss-q-view" data-id="${b.id}" style="padding:7px 12px; font-size:0.78rem;">👁 View SS (.jpg)</button>
+                <button type="button" class="btn-gold ss-q-approve" data-id="${b.id}" style="width:auto; padding:8px 14px; font-size:0.8rem;">✅ Approve &amp; Send Ticket WA</button>
+                <button type="button" class="btn-outline ss-q-reject" data-id="${b.id}" style="padding:7px 11px; font-size:0.78rem; border-color:#dc2626; color:#dc2626;">✕ Reject</button>
               </div>
             </div>
           `;
