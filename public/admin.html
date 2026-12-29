@@ -88,12 +88,11 @@
         <div class="brand-badge">M27</div>
         <div>
           <div class="brand-title">MALGUDI EVENTS • OWNER PORTAL</div>
-          <div class="brand-sub">PhonePe PG, UPI Verification, Inventory &amp; Gate QR Scanner</div>
+          <div class="brand-sub">UPI Screenshot Verification, Inventory &amp; Gate QR Scanner</div>
         </div>
       </div>
       <nav class="nav-links">
         <a href="/" class="nav-btn">Public Booking</a>
-        <a href="/poster.html" class="nav-btn">Event Poster &amp; QR</a>
         <a href="/ticket.html" class="nav-btn">Track Ticket</a>
         <button id="enable-bio-btn" class="nav-btn hidden" type="button">👆 Enable Fingerprint</button>
         <button id="logout-btn" class="nav-btn hidden" type="button">Logout</button>
@@ -103,7 +102,7 @@
     <!-- Login Section -->
     <section id="login-section" class="card" style="max-width: 440px; margin: 40px auto;">
       <h2 class="section-title">Owner Login</h2>
-      <p class="section-sub">Sign in to manage bookings, PhonePe/UPI payments, inventory, refunds, and gate QR check-in.</p>
+      <p class="section-sub">Sign in with your password or fingerprint to approve screenshots, view approved guests, and scan gate QR tickets.</p>
       <div id="login-error" class="alert alert-error hidden"></div>
       <form id="login-form">
         <div class="form-group">
@@ -134,8 +133,8 @@
         <!-- UPI & Bank Settings -->
         <section class="card" style="margin-bottom:0;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 class="section-title" style="font-size:1.1rem;margin:0;">UPI, Bank &amp; PhonePe Status</h3>
-            <span id="pp-env-badge" class="status-pill status-PAYMENT_INITIATED">SANDBOX</span>
+            <h3 class="section-title" style="font-size:1.1rem;margin:0;">UPI &amp; WhatsApp Settings</h3>
+            <span id="pp-env-badge" class="status-pill status-APPROVED">UPI + WHATSAPP ACTIVE</span>
           </div>
           <form id="settings-form" style="display:grid; gap:10px; margin-top:12px;">
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
@@ -323,7 +322,7 @@
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px;">
           <h2 class="section-title" style="margin:0;">Bookings, Payments &amp; Attendees</h2>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            <input class="form-input" id="search-input" type="search" placeholder="Search ID, Ticket, Name, Phone, UTR..." style="width:240px; padding:7px 12px; font-size:0.84rem;" />
+            <input class="form-input" id="search-input" type="search" placeholder="Search Booking ID, Name, or Phone..." style="width:240px; padding:7px 12px; font-size:0.84rem;" />
             <a href="/api/admin/export-csv" class="btn-outline" style="padding:7px 14px; font-size:0.82rem; text-decoration:none;">⬇ Export CSV</a>
           </div>
         </div>
@@ -404,7 +403,7 @@
         document.getElementById('set-wa').value = data.settings.ownerWhatsapp || '';
 
         const ppBadge = document.getElementById('pp-env-badge');
-        ppBadge.textContent = `PhonePe: ${data.settings.phonepeEnv || 'SANDBOX'} (${data.settings.phonepeEnabled ? 'Ready' : 'Keys Pending'})`;
+        ppBadge.textContent = 'UPI + WHATSAPP ACTIVE';
 
         if (data.eventConfig) {
           document.getElementById('ev-name').value = data.eventConfig.eventName || '';

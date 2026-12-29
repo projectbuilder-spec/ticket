@@ -1447,27 +1447,27 @@ app.get('/api/owner-review', async (req, res) => {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Verify Payment &amp; Generate Ticket • ${booking.id}</title>
   <style>
-    body { background:#0b0406; color:#fff8eb; font-family:system-ui,sans-serif; display:grid; place-items:center; min-height:100vh; margin:0; padding:16px; }
-    .box { max-width:480px; width:100%; background:#1c0b10; border:2px solid #f5c542; border-radius:18px; padding:22px; text-align:center; }
-    .ss { max-width:100%; max-height:360px; border-radius:12px; border:1px solid rgba(245,197,66,0.4); margin:12px 0; }
-    .meta { text-align:left; background:rgba(0,0,0,0.35); padding:12px 14px; border-radius:12px; font-size:0.9rem; line-height:1.6; margin-bottom:14px; }
-    .btn { display:block; background:linear-gradient(90deg,#c9971c,#f5c542); color:#1a070b; text-decoration:none; font-weight:800; padding:14px 20px; border-radius:12px; font-size:1rem; }
-    .btn-reject { display:block; width:100%; background:rgba(239,68,68,0.16); color:#fca5a5; border:1px solid #ef4444; font-weight:800; padding:12px 20px; border-radius:12px; font-size:0.95rem; margin-top:10px; cursor:pointer; }
+    body { background:linear-gradient(180deg,#f8fafc,#eef2ff); color:#0f172a; font-family:system-ui,sans-serif; display:grid; place-items:center; min-height:100vh; margin:0; padding:16px; }
+    .box { max-width:480px; width:100%; background:#ffffff; border:1px solid #e2e8f0; border-radius:18px; padding:22px; text-align:center; box-shadow:0 12px 32px rgba(15,23,42,0.08); }
+    .ss { max-width:100%; max-height:360px; border-radius:12px; border:1px solid #cbd5e1; margin:12px 0; }
+    .meta { text-align:left; background:#f8fafc; border:1px solid #e2e8f0; padding:12px 14px; border-radius:12px; font-size:0.9rem; line-height:1.65; margin-bottom:14px; }
+    .btn { display:block; background:#059669; color:#ffffff; text-decoration:none; font-weight:700; padding:14px 20px; border-radius:10px; font-size:1rem; }
+    .btn-reject { display:block; width:100%; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; font-weight:700; padding:12px 20px; border-radius:10px; font-size:0.95rem; margin-top:10px; cursor:pointer; }
   </style>
 </head>
 <body>
   <div class="box">
-    <h2 style="color:#f5c542;margin:0 0 6px;">Verify Payment Screenshot</h2>
-    <div style="font-size:0.85rem;color:#d2bfa3;margin-bottom:12px;">Booking ID: <strong>${booking.id}</strong> • 🔒 Immutable</div>
+    <h2 style="color:#0f172a;margin:0 0 6px;">Verify Payment Screenshot</h2>
+    <div style="font-size:0.85rem;color:#64748b;margin-bottom:12px;">Booking ID: <strong>${booking.id}</strong></div>
     <div class="meta">
-      <div><strong>Buyer:</strong> ${booking.booker_name}</div>
-      <div><strong>WhatsApp Mobile:</strong> +91 ${booking.booker_phone}</div>
+      <div><strong>Consumer:</strong> ${booking.booker_name}</div>
+      <div><strong>Phone Number:</strong> +91 ${booking.booker_phone}</div>
       <div><strong>Passes:</strong> ${items}</div>
-      <div><strong>Amount:</strong> <span style="color:#f5c542;font-weight:800;">₹${Number(booking.total_amount).toLocaleString('en-IN')}</span></div>
+      <div><strong>Amount:</strong> <span style="color:#059669;font-weight:800;">₹${Number(booking.total_amount).toLocaleString('en-IN')}</span></div>
       <div><strong>Status:</strong> <span id="st-txt">${booking.status}</span></div>
     </div>
-    ${booking.screenshot_base64 ? `<img class="ss" src="${screenshotUrl}" alt="Buyer Payment Screenshot" />` : '<p style="color:#fca5a5;">No screenshot uploaded</p>'}
-    <a class="btn" href="${approveActionUrl}">✅ Generate Ticket &amp; Send to Buyer WhatsApp</a>
+    ${booking.screenshot_base64 ? `<img class="ss" src="${screenshotUrl}" alt="Buyer Payment Screenshot" />` : '<p style="color:#dc2626;">No screenshot uploaded</p>'}
+    <a class="btn" href="${approveActionUrl}">✅ Approve &amp; Send E-Ticket to Consumer WhatsApp</a>
     <button type="button" id="disapprove-btn" class="btn-reject">❌ Disapprove / Reject Payment</button>
     <div id="rej-msg" style="margin-top:10px;font-size:0.9rem;"></div>
   </div>
