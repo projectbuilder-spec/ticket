@@ -237,15 +237,12 @@
       const secs = Math.floor((remainingMs % 60000) / 1000);
       const label = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
       const p1 = document.getElementById('pay-timer-pill');
-      const p2 = document.getElementById('ss-timer-pill');
       if (p1) p1.textContent = `⏱️ Hurry up! ${label} left`;
-      if (p2) p2.textContent = `⏱️ ${label} left`;
 
       if (remainingMs <= 0) {
         stopPaymentTimer();
         currentPaymentSession = null;
         document.getElementById('step-payment').classList.add('hidden');
-        document.getElementById('step-screenshot').classList.add('hidden');
         document.getElementById('step-select').classList.remove('hidden');
         const payBtn = document.getElementById('init-pay-btn');
         if (payBtn) payBtn.disabled = false;
@@ -308,8 +305,6 @@
       document.getElementById('pay-amount-display').textContent = amountFormatted;
       document.getElementById('upi-amount-text').textContent = amountFormatted;
       document.getElementById('confirm-paid-amt').textContent = data.totalAmount.toLocaleString('en-IN');
-      document.getElementById('ss-booking-id').textContent = data.bookingId;
-      document.getElementById('ss-amount-display').textContent = amountFormatted;
 
       if (data.upi) {
         document.getElementById('upi-qr-img').src = data.upi.qrDataUrl || '';
@@ -322,10 +317,9 @@
       }
 
       document.getElementById('payment-done-checkbox').checked = false;
-      document.getElementById('proceed-screenshot-btn').disabled = true;
+      document.getElementById('submit-proof-btn').disabled = true;
 
       document.getElementById('step-select').classList.add('hidden');
-      document.getElementById('step-screenshot').classList.add('hidden');
       document.getElementById('step-payment').classList.remove('hidden');
       startPaymentTimer(data.expiresAt);
     } catch (err) {
@@ -335,17 +329,13 @@
     }
   });
 
-  // Payment Done Checkbox -> Enable Continue button -> Switch to Screenshot-only interface
-  document.getElementById('payment-done-checkbox').addEventListener('change', (e) => {
-    document.getElementById('proceed-screenshot-btn').disabled = !e.target.checked;
-  });
-
-  document.getElementById('proceed-screenshot-btn').addEventListener('click', () => {
-    if (!document.getElementById('payment-done-checkbox').checked) return;
-    document.getElementById('step-payment').classList.add('hidden');
-    document.getElementById('step-screenshot').classList.remove('hidden');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
+  // Enable Submit button when Payment Done checkbox is ticked and screenshot is attached
+  function syncSubmitButtonState() {
+    const checked = document.getElementById('payment-done-checkbox').checked;
+    const hasFile = Boolean(document.getElementById('screenshotInput').files?.length);
+    document.getElementById('submit-proof-btn').disabled = !(checked && hasFile);
+  }
+  document.getElementById('payment-done-checkbox').addEventListener('change', syncSubmitButtonState);
 
   // Save QR Code PNG
   document.getElementById('save-qr-btn').addEventListener('click', () => {
@@ -383,6 +373,7 @@
     } else {
       wrap.classList.add('hidden');
     }
+    syncSubmitButtonState();
   });
 
   // Step 3: Submit Screenshot ONLY & Send to Owner on WhatsApp -> PENDING_VERIFICATION

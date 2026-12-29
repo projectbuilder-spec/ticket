@@ -20,49 +20,87 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      padding: 11px 12px;
-      border-radius: 12px;
-      border: 1px solid rgba(212, 175, 55, 0.35);
-      background: rgba(255, 255, 255, 0.05);
-      color: #fff;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
       font-weight: 700;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       text-decoration: none;
       cursor: pointer;
-      transition: all 0.2s ease;
+      transition: all 0.15s ease;
     }
     .upi-app-btn:hover {
-      border-color: var(--gold);
-      background: rgba(212, 175, 55, 0.14);
+      border-color: #0f172a;
+      background: #f1f5f9;
       transform: translateY(-1px);
     }
     .bank-box {
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid rgba(212, 175, 55, 0.28);
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
       border-radius: 12px;
       padding: 14px;
       text-align: left;
-      font-size: 0.85rem;
+      font-size: 0.86rem;
       margin: 14px 0;
     }
     .bank-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 5px 0;
-      border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
+      padding: 6px 0;
+      border-bottom: 1px dashed #e2e8f0;
     }
     .bank-row:last-child { border-bottom: none; }
     .copy-pill {
-      background: rgba(212, 175, 55, 0.18);
-      color: var(--gold);
-      border: 1px solid rgba(212, 175, 55, 0.4);
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
       border-radius: 999px;
       padding: 2px 10px;
       font-size: 0.72rem;
       font-weight: 700;
       cursor: pointer;
       margin-left: 8px;
+    }
+    .steps-guide {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 16px;
+      text-align: left;
+      margin: 14px 0;
+    }
+    .steps-guide-title {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .step-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 0.84rem;
+      color: #334155;
+      padding: 5px 0;
+    }
+    .step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 0.72rem;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      margin-top: 1px;
     }
     .qr-panel {
       background: #ffffff;
@@ -209,27 +247,42 @@
       </div>
     </section>
 
-    <!-- STEP 2: 15-MIN TIMER + UPI QR + INSTRUCTIONS + PAYMENT DONE CHECKBOX -->
+    <!-- STEP 2: 15-MIN TIMER + UPI QR + INSTRUCTIONS + PAYMENT DONE & SCREENSHOT ON SAME PAGE -->
     <section id="step-payment" class="card hidden" style="max-width: 640px; margin: 0 auto 24px; text-align:center;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-        <span class="status-pill status-PAYMENT_INITIATED">Step 2: Scan &amp; Pay via UPI</span>
-        <span id="pay-timer-pill" style="background:rgba(239,68,68,0.18); border:1px solid #ef4444; color:#fca5a5; padding:5px 12px; border-radius:999px; font-weight:800; font-size:0.86rem;">
+        <span class="status-pill status-PAYMENT_INITIATED">Step 2: Scan, Pay &amp; Upload Screenshot</span>
+        <span id="pay-timer-pill" style="background:#fef2f2; border:1px solid #fecaca; color:#dc2626; padding:5px 12px; border-radius:999px; font-weight:800; font-size:0.84rem;">
           ⏱️ Hurry up! 15:00 left
         </span>
       </div>
 
-      <h2 class="section-title">Scan &amp; Pay via UPI</h2>
+      <h2 class="section-title">Pay via UPI &amp; Attach Screenshot</h2>
       <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:10px;">
-        Booking ID: <strong id="pay-booking-id" style="color:var(--gold);"></strong> •
-        Amount Assigned: <strong id="pay-amount-display" style="color:#86efac;">₹0</strong>
+        Booking ID: <strong id="pay-booking-id" style="color:#0f172a;"></strong> •
+        Amount Assigned: <strong id="pay-amount-display" style="color:#059669;">₹0</strong>
       </p>
 
-      <div class="alert" style="background:rgba(245,197,66,0.14);border:1px solid rgba(245,197,66,0.45);color:#fde68a;margin:10px 0 14px;text-align:left;font-size:0.86rem;line-height:1.55;">
-        <strong>📌 How to Pay (Hurry up — Only 15 mins!):</strong><br/>
-        1. Tap <strong>Save QR Code</strong> below (or copy the UPI ID).<br/>
-        2. Open <strong>PhonePe / GPay / Paytm</strong> → choose <strong>Scan &amp; Pay from Gallery / Images</strong>.<br/>
-        3. Select the saved QR image and complete the payment.<br/>
-        4. Come back here and tick <strong>"Payment Done"</strong> below.
+      <div class="steps-guide">
+        <div class="steps-guide-title">
+          <span>How to Complete Payment</span>
+          <span style="color:#dc2626; font-size:0.76rem;">Hurry up • Only 15 mins</span>
+        </div>
+        <div class="step-row">
+          <span class="step-num">1</span>
+          <span>Tap <strong>Save QR Image</strong> below (or copy the UPI ID).</span>
+        </div>
+        <div class="step-row">
+          <span class="step-num">2</span>
+          <span>Open <strong>PhonePe / GPay / Paytm</strong> and choose <strong>Scan &amp; Pay from Images / Gallery</strong>.</span>
+        </div>
+        <div class="step-row">
+          <span class="step-num">3</span>
+          <span>Select the saved QR image and pay the exact assigned amount.</span>
+        </div>
+        <div class="step-row">
+          <span class="step-num">4</span>
+          <span>Tick <strong>Payment Done</strong> below, attach your screenshot, and submit to the owner.</span>
+        </div>
       </div>
 
       <div class="qr-panel">
@@ -249,7 +302,7 @@
         <div class="bank-row">
           <span style="color:var(--text-muted);">UPI ID</span>
           <span>
-            <strong id="upi-id-text" style="color:var(--gold);">mamathadhatri@ybl</strong>
+            <strong id="upi-id-text" style="color:#0f172a;">mamathadhatri@ybl</strong>
             <button type="button" id="copy-upi-pill" class="copy-pill">Copy</button>
           </span>
         </div>
@@ -259,7 +312,7 @@
         </div>
         <div class="bank-row">
           <span style="color:var(--text-muted);">Checkout Value</span>
-          <strong id="upi-amount-text" style="color:#86efac;">₹0</strong>
+          <strong id="upi-amount-text" style="color:#059669;">₹0</strong>
         </div>
       </div>
 
@@ -270,52 +323,33 @@
         <a id="upi-any-btn" href="#" class="upi-app-btn">Any UPI App</a>
       </div>
 
-      <!-- Payment Done Checkbox -> Next Interface -->
-      <div style="margin-top:18px; padding:16px; border-radius:14px; background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.4); text-align:left;">
-        <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:700; font-size:0.95rem; color:#86efac;">
-          <input type="checkbox" id="payment-done-checkbox" style="width:20px; height:20px; accent-color:#22c55e; cursor:pointer;" />
-          <span>✅ Payment Done (I have paid ₹<span id="confirm-paid-amt">0</span> via UPI)</span>
+      <!-- Direct Payment Done Checkbox + Screenshot Upload on the Same Page -->
+      <form id="proof-form" style="margin-top:18px; padding:18px; border-radius:12px; background:#f8fafc; border:1px solid #cbd5e1; text-align:left;">
+        <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:700; font-size:0.94rem; color:#0f172a; margin-bottom:14px;">
+          <input type="checkbox" id="payment-done-checkbox" required style="width:19px; height:19px; accent-color:#059669; cursor:pointer;" />
+          <span>Payment Done (I have paid ₹<span id="confirm-paid-amt">0</span> via UPI)</span>
         </label>
-        <button type="button" id="proceed-screenshot-btn" class="btn-gold" disabled style="margin-top:12px;">
-          Continue to Upload Payment Screenshot →
-        </button>
-      </div>
-    </section>
 
-    <!-- STEP 3: SCREENSHOT UPLOAD ONLY -> SUBMIT TO OWNER -->
-    <section id="step-screenshot" class="card hidden" style="max-width: 560px; margin: 0 auto 24px; text-align:center;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-        <span class="status-pill status-PAYMENT_INITIATED">Step 3: Upload Payment Screenshot</span>
-        <span id="ss-timer-pill" style="background:rgba(239,68,68,0.18); border:1px solid #ef4444; color:#fca5a5; padding:5px 12px; border-radius:999px; font-weight:800; font-size:0.86rem;">
-          ⏱️ 15:00 left
-        </span>
-      </div>
-
-      <h2 class="section-title">Attach Payment Screenshot</h2>
-      <p style="font-size:0.88rem; color:var(--text-muted); margin-bottom:14px;">
-        Booking ID: <strong id="ss-booking-id" style="color:var(--gold);"></strong> •
-        Amount: <strong id="ss-amount-display" style="color:#86efac;">₹0</strong>
-      </p>
-
-      <form id="proof-form" style="text-align:left;background:rgba(255,255,255,0.03);border:1px solid rgba(212,175,55,0.28);border-radius:14px;padding:18px;">
         <div class="form-group">
-          <label class="form-label" for="screenshotInput">Payment Screenshot * (PNG / JPG / WebP)</label>
+          <label class="form-label" for="screenshotInput">Attach Payment Screenshot * (PNG / JPG / WebP)</label>
           <input class="form-input" id="screenshotInput" type="file" required accept="image/png,image/jpeg,image/webp" />
           <div id="ss-preview-wrap" class="hidden" style="margin-top:12px;text-align:center;">
-            <img id="ss-preview" src="" alt="Payment Screenshot Preview" style="max-width:100%;max-height:260px;border-radius:10px;border:1px solid rgba(212,175,55,0.4);" />
+            <img id="ss-preview" src="" alt="Payment Screenshot Preview" style="max-width:100%;max-height:240px;border-radius:10px;border:1px solid #cbd5e1;" />
           </div>
         </div>
 
-        <button type="submit" id="submit-proof-btn" class="btn-gold">📲 Submit to Owner on WhatsApp →</button>
+        <button type="submit" id="submit-proof-btn" class="btn-gold" disabled>
+          📲 Submit Screenshot to Owner on WhatsApp →
+        </button>
       </form>
 
-      <div id="pending-box" class="hidden" style="margin-top:16px;padding:18px;border-radius:14px;background:rgba(245,197,66,0.12);border:1px solid rgba(245,197,66,0.45);text-align:center;">
-        <div style="font-weight:800;color:var(--gold);font-size:1.05rem;margin-bottom:8px;">⏳ Submitted to Owner — Pending Approval</div>
-        <p style="font-size:0.88rem;color:#f5e6c8;margin:0 0 14px;">
+      <div id="pending-box" class="hidden" style="margin-top:16px;padding:18px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;text-align:center;">
+        <div style="font-weight:800;color:#065f46;font-size:1.05rem;margin-bottom:8px;">⏳ Submitted to Owner — Pending Approval</div>
+        <p style="font-size:0.88rem;color:#047857;margin:0 0 14px;">
           Once the owner approves your screenshot, your E-Ticket will be sent directly to your WhatsApp.
         </p>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-          <a id="open-owner-wa-btn" href="#" target="_blank" class="btn-gold" style="width:auto;padding:10px 22px;text-decoration:none;background:linear-gradient(90deg,#16a34a,#22c55e);color:#fff;">📲 Send to Owner on WhatsApp</a>
+          <a id="open-owner-wa-btn" href="#" target="_blank" class="btn-gold" style="width:auto;padding:10px 22px;text-decoration:none;background:#059669;color:#fff;">📲 Send to Owner on WhatsApp</a>
           <a id="track-ticket-btn" href="#" class="btn-outline" style="padding:10px 22px;text-decoration:none;">Track Booking Status →</a>
         </div>
       </div>
