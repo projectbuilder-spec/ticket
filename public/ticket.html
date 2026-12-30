@@ -3,11 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Track &amp; Download Soft-Copy Ticket • Malgudi Events NY 2027</title>
+  <title>Customer Booking Dashboard &amp; E-Ticket • Malgudi Events NY 2027</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .history-grid {
+      display: grid;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .history-card {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+    .badge-PENDING { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+    .badge-APPROVED, .badge-TICKET, .badge-SENT { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .badge-REJECTED { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+  </style>
 </head>
 <body>
   <div class="app-shell">
@@ -16,20 +37,22 @@
         <div class="brand-badge">M27</div>
         <div>
           <div class="brand-title">MALGUDI EVENTS</div>
-          <div class="brand-sub">Official E-Ticket &amp; Status Portal</div>
+          <div class="brand-sub">Customer Booking Dashboard &amp; E-Ticket Portal</div>
         </div>
       </div>
       <nav class="nav-links">
         <a href="/" class="nav-btn">Book Passes</a>
-        <a href="/poster.html" class="nav-btn">Event Poster &amp; QR</a>
-        <a href="/ticket.html" class="nav-btn active">Track / Download Ticket</a>
+        <a href="/ticket.html" class="nav-btn active">My Bookings &amp; Tickets</a>
         <a href="/admin.html" class="nav-btn">Owner Portal</a>
       </nav>
     </header>
 
-    <section class="card no-print" style="max-width: 680px; margin: 0 auto 24px;">
-      <h2 class="section-title">Track Booking &amp; Download Soft-Copy Ticket</h2>
-      <p class="section-sub">Enter your registered 10-digit mobile number to view your pass (Pass / Booking ID is optional).</p>
+    <section class="card no-print" style="max-width: 720px; margin: 0 auto 20px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h2 class="section-title" style="margin:0;">Customer Booking Dashboard</h2>
+        <span id="live-sync-pill" style="font-size:0.74rem; padding:4px 10px; border-radius:999px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-weight:700;">● Live Sync</span>
+      </div>
+      <p class="section-sub" style="margin-top:4px;">Enter your registered 10-digit mobile number to view your booking history, approval status, and downloadable PDF &amp; QR tickets.</p>
       <form id="lookup-form" style="display:grid; grid-template-columns:1fr 1fr auto; gap:10px; align-items:end;">
         <div>
           <label class="form-label" for="lookupPhone">Mobile Number *</label>
@@ -39,13 +62,22 @@
           <label class="form-label" for="lookupId">Pass / Booking ID (Optional)</label>
           <input class="form-input" id="lookupId" type="text" placeholder="ME27-XXXXXX (optional)" style="text-transform:uppercase;" />
         </div>
-        <button type="submit" class="btn-gold" style="padding:11px 20px; width:auto;">Track Ticket</button>
+        <button type="submit" class="btn-gold" style="padding:11px 20px; width:auto;">View Bookings</button>
       </form>
       <div id="lookup-error" class="alert alert-error hidden" style="margin-top:14px; margin-bottom:0;"></div>
     </section>
 
+    <!-- Booking History for this Customer -->
+    <section id="history-card" class="card hidden no-print" style="max-width: 720px; margin: 0 auto 20px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h3 class="section-title" style="font-size:1.1rem; margin:0;">Your Booking History</h3>
+        <span id="history-count" style="font-size:0.8rem; color:#64748b;"></span>
+      </div>
+      <div id="history-list" class="history-grid"></div>
+    </section>
+
     <!-- Status Display (Pending / Rejected / Initiated) -->
-    <section id="status-card" class="card hidden no-print" style="max-width: 680px; margin: 0 auto; text-align:center;">
+    <section id="status-card" class="card hidden no-print" style="max-width: 720px; margin: 0 auto 20px; text-align:center;">
       <div id="status-pill-wrap" style="margin-bottom:12px;"></div>
       <h3 id="status-heading" class="section-title"></h3>
       <p id="status-desc" style="color:var(--text-muted); margin-bottom:14px;"></p>
@@ -55,29 +87,29 @@
     <!-- Unlocked Soft-Copy New Year 2027 VIP Ticket -->
     <section id="ticket-container" class="hidden">
       <div class="no-print" style="text-align:center; margin-bottom:18px;">
-        <span class="status-pill status-APPROVED" style="margin-bottom:10px;">✓ Payment Verified • Official Soft-Copy Issued</span>
+        <span id="ticket-top-badge" class="status-pill status-APPROVED" style="margin-bottom:10px;">✓ APPROVED • TICKET GENERATED</span>
         <div style="margin-top:10px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
           <a id="t-pdf-btn" href="#" class="btn-gold" style="width:auto; padding:12px 24px; text-decoration:none;">
             ⬇ Download PDF Ticket
           </a>
           <button type="button" onclick="window.print()" class="btn-outline">
-            🖨️ Print
+            🖨️ Print Ticket
           </button>
-          <a id="t-wa-btn" href="#" target="_blank" class="btn-outline" style="padding:12px 22px; border-color:#22c55e; color:#86efac;">
-            📲 Send Ticket &amp; Details on WhatsApp
+          <a id="t-wa-btn" href="#" target="_blank" class="btn-outline" style="padding:12px 22px; border-color:#059669; color:#047857;">
+            📲 Open on WhatsApp
           </a>
         </div>
       </div>
 
       <article class="vip-ticket">
         <div class="vip-ticket-header">
-          <div style="font-size:0.78rem; letter-spacing:2.5px; text-transform:uppercase; color:#fff3cd; font-weight:700;">
+          <div style="font-size:0.78rem; letter-spacing:2.5px; text-transform:uppercase; color:#fde68a; font-weight:700;">
             Malgudi Events Presents
           </div>
           <h1 style="font-family:'Cinzel',serif; font-size:2rem; color:#ffffff; margin:4px 0;">
             ✨ NEW YEAR CELEBRATION 2027 ✨
           </h1>
-          <div style="font-size:0.92rem; color:#ffe699;">
+          <div style="font-size:0.92rem; color:#e2e8f0;">
             Hidden Leaf, Shivamogga, Karnataka • December 31 • 7:00 PM Onwards
           </div>
         </div>
@@ -85,27 +117,28 @@
         <div class="vip-ticket-body">
           <div>
             <div style="margin-bottom:14px;">
-              <div style="font-size:0.72rem; text-transform:uppercase; letter-spacing:1.5px; color:var(--gold);">Pass Holder</div>
-              <div id="t-name" style="font-size:1.35rem; font-weight:800; color:#ffffff;"></div>
-              <div id="t-phone" style="font-size:0.85rem; color:var(--text-muted);"></div>
+              <div style="font-size:0.72rem; text-transform:uppercase; letter-spacing:1.5px; color:#64748b; font-weight:700;">Pass Holder</div>
+              <div id="t-name" style="font-size:1.35rem; font-weight:800; color:#0f172a;"></div>
+              <div id="t-phone" style="font-size:0.85rem; color:#475569;"></div>
             </div>
 
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
-              <div style="background:rgba(255,255,255,0.04); padding:10px 12px; border-radius:10px; border:1px solid rgba(212,175,55,0.25);">
-                <div style="font-size:0.7rem; color:var(--text-muted); text-transform:uppercase;">Booking ID</div>
-                <div id="t-id" style="font-weight:800; color:var(--gold); font-size:1rem;"></div>
+              <div style="background:#f8fafc; padding:10px 12px; border-radius:10px; border:1px solid #e2e8f0;">
+                <div style="font-size:0.7rem; color:#64748b; text-transform:uppercase;">Booking ID</div>
+                <div id="t-id" style="font-weight:800; color:#1e1b4b; font-size:1rem;"></div>
               </div>
-              <div style="background:rgba(255,255,255,0.04); padding:10px 12px; border-radius:10px; border:1px solid rgba(212,175,55,0.25);">
-                <div style="font-size:0.7rem; color:var(--text-muted); text-transform:uppercase;">Admits</div>
-                <div id="t-guests" style="font-weight:800; color:#ffffff; font-size:1rem;"></div>
+              <div style="background:#f8fafc; padding:10px 12px; border-radius:10px; border:1px solid #e2e8f0;">
+                <div style="font-size:0.7rem; color:#64748b; text-transform:uppercase;">Admits</div>
+                <div id="t-guests" style="font-weight:800; color:#0f172a; font-size:1rem;"></div>
               </div>
             </div>
 
+            <div id="t-ticket-ids" style="font-size:0.8rem; color:#1e1b4b; font-weight:700; margin-bottom:10px;"></div>
             <div id="t-items" style="margin-bottom:14px;"></div>
 
-            <div style="font-size:0.8rem; color:var(--text-muted); border-top:1px dashed rgba(212,175,55,0.3); padding-top:10px;">
-              <div>Payment Verified: <strong id="t-utr" style="color:var(--gold);"></strong></div>
-              <div>Total Paid: <strong id="t-amount" style="color:#86efac;"></strong></div>
+            <div style="font-size:0.82rem; color:#475569; border-top:1px dashed #cbd5e1; padding-top:10px;">
+              <div>Payment Status: <strong id="t-utr" style="color:#0f172a;"></strong></div>
+              <div>Total Paid: <strong id="t-amount" style="color:#059669;"></strong></div>
               <div id="t-guest-names" style="margin-top:4px;"></div>
             </div>
           </div>
@@ -113,27 +146,19 @@
           <div class="vip-qr-box">
             <img id="t-qr" src="" alt="Verified Gate Entry QR" />
             <div style="font-weight:800; font-size:0.85rem; letter-spacing:1px;">GATE ENTRY QR</div>
-            <div style="font-size:0.72rem; color:#57473c; margin-top:2px;">HMAC-SHA256 Signed Pass</div>
+            <div style="font-size:0.72rem; color:#64748b; margin-top:2px;">HMAC-SHA256 Signed Pass</div>
           </div>
         </div>
 
-        <div style="background:#0a0406; padding:12px 24px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; font-size:0.75rem; color:var(--text-muted); border-top:1px solid rgba(212,175,55,0.25);">
+        <div style="background:#f8fafc; padding:12px 24px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; font-size:0.75rem; color:#475569; border-top:1px solid #e2e8f0;">
           <span>7:00 PM Entry • 7:30 PM Glam Ramp Walk • 8:30 PM Live Show &amp; Food • 11:59 PM Countdown</span>
-          <span>Helpline: 77958 03100 / 82771 65771</span>
+          <span>Helpline: 91648 03100 / 77958 03100</span>
         </div>
       </article>
     </section>
 
     <footer class="card no-print" style="text-align:center; font-size:0.84rem; color:var(--text-muted); margin-top:24px;">
-      <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:16px; margin-bottom:10px;">
-        <a href="/about.html" style="color:var(--gold); text-decoration:none;">About Us</a>
-        <a href="/contact.html" style="color:var(--gold); text-decoration:none;">Contact Us</a>
-        <a href="/pricing.html" style="color:var(--gold); text-decoration:none;">Pricing</a>
-        <a href="/privacy.html" style="color:var(--gold); text-decoration:none;">Privacy Policy</a>
-        <a href="/terms.html" style="color:var(--gold); text-decoration:none;">Terms &amp; Conditions</a>
-        <a href="/refund.html" style="color:var(--gold); text-decoration:none;">Refund &amp; Cancellation Policy</a>
-      </div>
-      <div>© 2026 Malgudi Events • Hidden Leaf, Shivamogga, Karnataka</div>
+      <div>© 2026 Malgudi Events • Hidden Leaf, Shivamogga, Karnataka • Helpline: 91648 03100 / 77958 03100</div>
     </footer>
   </div>
 
@@ -141,12 +166,53 @@
     (() => {
       const form = document.getElementById('lookup-form');
       const errEl = document.getElementById('lookup-error');
+      const historyCard = document.getElementById('history-card');
+      const historyList = document.getElementById('history-list');
       const statusCard = document.getElementById('status-card');
       const ticketContainer = document.getElementById('ticket-container');
-      let pollTimer = null;
+      let lastQuery = { id: '', phone: '' };
+
+      function statusBadgeClass(displayStatus) {
+        if (displayStatus === 'REJECTED') return 'badge-REJECTED';
+        if (displayStatus === 'PENDING APPROVAL') return 'badge-PENDING';
+        return 'badge-APPROVED';
+      }
+
+      function renderHistory(bookings) {
+        if (!Array.isArray(bookings) || bookings.length === 0) {
+          historyCard.classList.add('hidden');
+          return;
+        }
+        historyCard.classList.remove('hidden');
+        document.getElementById('history-count').textContent = `${bookings.length} booking(s)`;
+        historyList.innerHTML = bookings.map((b) => {
+          const passes = b.items.map((i) => `${i.name} × ${i.qty}`).join(', ');
+          const badgeCls = statusBadgeClass(b.displayStatus || 'PENDING APPROVAL');
+          return `
+            <div class="history-card">
+              <div style="font-size:0.85rem;">
+                <div><strong>#${b.bookingId}</strong> • ${passes} (${b.totalGuests} guests)</div>
+                <div style="font-size:0.78rem; color:#64748b;">Amount: <strong>₹${Number(b.totalAmount).toLocaleString('en-IN')}</strong> • ${new Date(b.createdAt).toLocaleString()}</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="status-pill ${badgeCls}" style="font-size:0.7rem;">${b.displayStatus || b.status}</span>
+                <button type="button" class="btn-outline view-booking-btn" data-id="${b.bookingId}" data-phone="${b.bookerPhone}" style="padding:6px 12px; font-size:0.76rem;">View</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        historyList.querySelectorAll('.view-booking-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.getElementById('lookupId').value = btn.dataset.id;
+            fetchStatus(btn.dataset.id, btn.dataset.phone);
+          });
+        });
+      }
 
       async function fetchStatus(id, phone) {
         errEl.classList.add('hidden');
+        lastQuery = { id, phone };
         try {
           const endpoint = id
             ? `/api/bookings/${encodeURIComponent(id)}/status?phone=${encodeURIComponent(phone)}`
@@ -155,16 +221,16 @@
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || 'Booking not found.');
 
+          if (data.bookings) {
+            renderHistory(data.bookings);
+          }
+
           if (data.status === 'CONFIRMED' || data.status === 'APPROVED') {
-            if (pollTimer) clearInterval(pollTimer);
             statusCard.classList.add('hidden');
             renderTicket(data);
           } else {
             ticketContainer.classList.add('hidden');
             renderNonApproved(data);
-            if (data.status === 'PENDING_VERIFICATION' && !pollTimer) {
-              pollTimer = setInterval(() => fetchStatus(id, phone), 10000);
-            }
           }
         } catch (err) {
           statusCard.classList.add('hidden');
@@ -176,55 +242,74 @@
 
       function renderNonApproved(data) {
         statusCard.classList.remove('hidden');
+        const label = data.displayStatus || (data.status === 'REJECTED' ? 'REJECTED' : 'PENDING APPROVAL');
         document.getElementById('status-pill-wrap').innerHTML =
-          `<span class="status-pill status-${data.status}">${data.status.replace(/_/g, ' ')}</span>`;
+          `<span class="status-pill ${statusBadgeClass(label)}">${label}</span>`;
 
         const heading = document.getElementById('status-heading');
         const desc = document.getElementById('status-desc');
         if (data.status === 'PENDING_VERIFICATION') {
-          heading.textContent = 'Awaiting Owner UPI Verification';
-          desc.textContent = 'We received your screenshot and UTR. Your soft-copy ticket will unlock here automatically as soon as the owner confirms the UPI credit.';
+          heading.textContent = 'Pending Owner Approval';
+          desc.textContent = 'We received your payment screenshot. Your ticket will unlock here automatically as soon as the owner approves it.';
         } else if (data.status === 'REJECTED') {
-          heading.textContent = 'Payment Verification Rejected';
-          desc.textContent = data.rejectionReason || 'The payment could not be verified. Please contact 77958 03100.';
+          heading.textContent = 'Booking Rejected';
+          desc.textContent = data.rejectionReason || 'The payment could not be verified. Please contact 91648 03100 / 77958 03100.';
         } else {
-          heading.textContent = 'Payment Not Completed';
-          desc.textContent = 'This booking is awaiting payment proof submission.';
+          heading.textContent = 'Awaiting Payment Screenshot';
+          desc.textContent = 'Please attach your payment screenshot on the booking page to submit for owner approval.';
         }
 
         document.getElementById('status-meta').textContent =
-          `Booking ID: ${data.bookingId} • Amount: ₹${data.totalAmount.toLocaleString('en-IN')}${data.utrNumber ? ' • UTR: ' + data.utrNumber : ''}`;
+          `Booking ID: #${data.bookingId} • Amount: ₹${Number(data.totalAmount).toLocaleString('en-IN')}`;
       }
 
       function renderTicket(data) {
         ticketContainer.classList.remove('hidden');
+        const badge = document.getElementById('ticket-top-badge');
+        badge.textContent = data.displayStatus === 'SENT ON WHATSAPP'
+          ? '✓ APPROVED • TICKET GENERATED • SENT ON WHATSAPP'
+          : '✓ APPROVED • TICKET GENERATED';
+
         document.getElementById('t-name').textContent = data.bookerName;
         document.getElementById('t-phone').textContent = `+91 ${data.bookerPhone} • ${data.bookerEmail}`;
-        document.getElementById('t-id').textContent = data.bookingId;
+        document.getElementById('t-id').textContent = `#${data.bookingId}`;
         document.getElementById('t-guests').textContent = `${data.totalGuests} Guest${data.totalGuests > 1 ? 's' : ''}`;
-        document.getElementById('t-utr').textContent = data.utrNumber || 'UPI Screenshot Verified';
-        document.getElementById('t-amount').textContent = `₹${data.totalAmount.toLocaleString('en-IN')}`;
+        document.getElementById('t-utr').textContent = data.paymentMode === 'OWNER_DIRECT' ? 'Direct Owner Issue' : (data.utrNumber || 'UPI Screenshot Verified');
+        document.getElementById('t-amount').textContent = `₹${Number(data.totalAmount).toLocaleString('en-IN')}`;
         document.getElementById('t-qr').src = data.ticketQrDataUrl;
         document.getElementById('t-pdf-btn').href = data.pdfUrl || `/api/bookings/${encodeURIComponent(data.bookingId)}/pdf?phone=${encodeURIComponent(data.bookerPhone)}`;
         if (data.whatsappUrl) {
           document.getElementById('t-wa-btn').href = data.whatsappUrl;
         }
+        const tktIds = Array.isArray(data.tickets) && data.tickets.length
+          ? data.tickets.map((t) => `${t.ticketId} (${t.attendeeName})`).join(' • ')
+          : '';
+        document.getElementById('t-ticket-ids').textContent = tktIds ? `Ticket IDs: ${tktIds}` : '';
         document.getElementById('t-guest-names').textContent = data.guestNames ? `Guests: ${data.guestNames}` : '';
         document.getElementById('t-items').innerHTML = data.items
-          .map((i) => `<div style="display:flex;justify-content:space-between;font-size:0.9rem;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.08);"><span>${i.name} × ${i.qty}</span><span style="color:var(--gold);">₹${(i.unitPrice * i.qty).toLocaleString('en-IN')}</span></div>`)
+          .map((i) => `<div style="display:flex;justify-content:space-between;font-size:0.9rem;padding:4px 0;border-bottom:1px solid #e2e8f0;"><span>${i.name} × ${i.qty}</span><span style="color:#0f172a;font-weight:700;">₹${(i.unitPrice * i.qty).toLocaleString('en-IN')}</span></div>`)
           .join('');
       }
 
       form.addEventListener('submit', (e) => {
         e.preventDefault();
-        if (pollTimer) {
-          clearInterval(pollTimer);
-          pollTimer = null;
-        }
         const id = document.getElementById('lookupId').value.trim().toUpperCase();
         const phone = document.getElementById('lookupPhone').value.trim();
         fetchStatus(id, phone);
       });
+
+      // Real-time SSE sync: automatically updates Customer Dashboard when owner approves/rejects
+      try {
+        const es = new EventSource('/api/events/stream');
+        es.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (msg.type && msg.type !== 'connected' && lastQuery.phone) {
+              fetchStatus(lastQuery.id, lastQuery.phone);
+            }
+          } catch {}
+        };
+      } catch {}
 
       const params = new URLSearchParams(window.location.search);
       if (params.get('phone')) {

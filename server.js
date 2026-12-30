@@ -2,6 +2,7 @@ require('dotenv').config();
 
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { EventEmitter } = require('node:events');
 const express = require('express');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
@@ -26,6 +27,12 @@ const {
   listBookings,
   getStats,
   logAudit,
+  isApprovalTokenUsed,
+  markApprovalTokenUsed,
+  getAuthorizedApprovers,
+  saveAuthorizedApprovers,
+  logWhatsappNotification,
+  listWhatsappLogs,
   getCoupon,
   upsertCoupon,
   listCoupons,
@@ -54,6 +61,40 @@ const {
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
+const realtimeBus = new EventEmitter();
+realtimeBus.setMaxListeners(200);
+
+function emitRealtimeUpdate(eventType, payload = {}) {
+  realtimeBus.emit('update', {
+    type: eventType,
+    timestamp: new Date().toISOString(),
+    ...payload,
+  });
+}
+
+// Real-time Server-Sent Events stream for Owner Dashboard & Customer Dashboard
+app.get('/api/events/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  res.write(`data: ${JSON.stringify({ type: 'connected', timestamp: new Date().toISOString() })}\n\n`);
+
+  const onUpdate = (data) => {
+    res.write(`data: ${JSON.stringify(data)}\n\n`);
+  };
+  realtimeBus.on('update', onUpdate);
+
+  const heartbeat = setInterval(() => {
+    res.write(`: ping\n\n`);
+  }, 25000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    realtimeBus.off('update', onUpdate);
+  });
+});
 
 // Required behind Vercel / reverse proxies for express-rate-limit & req.protocol
 app.set('trust proxy', 1);
@@ -379,43 +420,33 @@ function generateBookingId() {
 }
 
 function buildWhatsAppTicketMessage(booking, ticketUrl) {
-  const items = JSON.parse(booking.items_json);
-  const passLines = items.map((i) => `• ${i.name} × ${i.qty}`).join('\n');
-  const payLine =
-    booking.payment_mode === 'OWNER_DIRECT'
-      ? 'Direct Owner Issue (Verified)'
-      : `UPI Paid (₹${Number(booking.total_amount).toLocaleString('en-IN')})`;
+  const items = JSON.parse(booking.items_json || '[]');
+  const passSummary = items.map((i) => `${i.name} × ${i.qty}`).join(', ');
+  const totalQty = items.reduce((s, i) => s + Number(i.qty || 0), 0);
+  const ticketIds = Array.isArray(booking.tickets) && booking.tickets.length > 0
+    ? booking.tickets.map((t) => t.ticketId).join(', ')
+    : booking.id;
 
-  const lines = [
-    '✨ *MALGUDI EVENTS — NEW YEAR CELEBRATION 2027* ✨',
-    '📍 *Venue:* Hidden Leaf, Shivamogga, Karnataka',
-    '🗓️ *Date & Time:* December 31 • 7:00 PM Onwards',
+  return [
+    'Congratulations! Your booking has been approved.',
     '',
-    `🎟️ *Ticket ID:* ${booking.id}`,
-    `👤 *Buyer:* ${booking.booker_name}`,
-    `📱 *Mobile:* +91 ${booking.booker_phone}`,
-    booking.guest_names ? `👥 *Co-Guests:* ${booking.guest_names}` : null,
-    `🧑‍🤝‍🧑 *Total Admits:* ${booking.total_guests} Guest(s)`,
+    `Booking ID: #${booking.id}`,
+    `Ticket ID(s): ${ticketIds}`,
+    `Customer: ${booking.booker_name}`,
+    `Ticket: ${passSummary}`,
+    `Quantity: ${totalQty} (${booking.total_guests} Guest${booking.total_guests > 1 ? 's' : ''})`,
+    `Amount: ₹${Number(booking.total_amount).toLocaleString('en-IN')}`,
+    'Status: APPROVED',
     '',
-    '*Booked Passes:*',
-    passLines,
+    'Event: Malgudi Events — New Year Celebration 2027',
+    'Venue: Hidden Leaf, Shivamogga • Dec 31, 7:00 PM Onwards',
     '',
-    `💳 *Payment:* ${payLine}`,
-    '',
-    '🎉 *Event Schedule:*',
-    '• 7:00 PM: Grand Entry',
-    '• 7:30 PM: Glam Ramp Walk (Sai Krupa Fashion Academy)',
-    '• 8:00 PM: Entertainment Games & Live Dance',
-    '• 8:30 PM+: Live Show, DJ Night & Delicious Food',
-    '• 11:59 PM: Grand New Year Countdown & Welcome 2027!',
-    '',
-    '🔗 *Download Soft-Copy Ticket & Gate QR:*',
+    'Your ticket & downloadable PDF are ready here:',
     ticketUrl,
     '',
-    '📞 Helpline: 77958 03100 / 82771 65771 • 📸 @malgudievents_official',
-  ].filter(Boolean);
-
-  return lines.join('\n');
+    'Please keep it safe and show the QR code at the entry gate.',
+    'Thank you for booking with us!',
+  ].join('\n');
 }
 
 function buildWhatsAppPendingMessage(booking, ticketUrl) {
@@ -445,43 +476,101 @@ function buildWhatsAppUrl(phone, message) {
   return `https://wa.me/${fullPhone}?text=${encodeURIComponent(message)}`;
 }
 
-function buildOwnerNotificationMessage(booking, reviewUrl) {
+function buildOwnerNotificationMessage(booking, approveUrl, rejectUrl) {
+  const items = JSON.parse(booking.items_json || '[]');
+  const passLines = items.map((i) => `• ${i.name} × ${i.qty}`).join('\n');
+  const totalQty = items.reduce((s, i) => s + Number(i.qty || 0), 0);
   return [
-    '🔐 *MALGUDI EVENTS NY 2027 — APPROVAL LINK* 🔐',
+    '🔐 *MALGUDI EVENTS NY 2027 — NEW BOOKING FOR APPROVAL* 🔐',
     `Booking ID: *${booking.id}*`,
-    `Guest: *${booking.booker_name}* (+91 ${booking.booker_phone})`,
+    `Customer: *${booking.booker_name}*`,
+    `WhatsApp: *+91 ${booking.booker_phone}*`,
+    `Passes:\n${passLines}`,
+    `Quantity: *${totalQty} pass(es) (${booking.total_guests} guests)*`,
     `Amount: *₹${Number(booking.total_amount).toLocaleString('en-IN')}*`,
+    `Payment Status: *${booking.screenshot_base64 ? 'UPI Screenshot Attached (Pending Verification)' : 'Reference Submitted'}*`,
     '',
-    '👇 *Tap link & unlock with Owner Password or Fingerprint to view screenshot & approve/disapprove:*',
-    reviewUrl,
+    '✅ *Approve Booking (Secure Auth Required):*',
+    approveUrl,
+    '',
+    '❌ *Reject Booking (Secure Auth Required):*',
+    rejectUrl || approveUrl,
   ].join('\n');
 }
 
-async function sendWhatsAppCloudIfConfigured(phone, message) {
-  const token = process.env.WHATSAPP_TOKEN;
+async function sendWhatsAppCloudIfConfigured(
+  phone,
+  message,
+  { bookingId = null, recipientType = 'CUSTOMER', messageType = 'TICKET_DELIVERY' } = {}
+) {
+  const token = process.env.WHATSAPP_CLOUD_TOKEN || process.env.WHATSAPP_TOKEN;
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-  if (!token || !phoneNumberId) {
-    return { sent: false, mode: 'wa_me_link' };
-  }
   const clean = String(phone || '').replace(/\D/g, '');
   const to = clean.length === 10 ? `91${clean}` : clean;
-  const res = await fetch(`https://graph.facebook.com/v20.0/${phoneNumberId}/messages`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      messaging_product: 'whatsapp',
-      to,
-      type: 'text',
-      text: { body: message },
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`WhatsApp API ${res.status}: ${await res.text()}`);
+
+  if (!token || !phoneNumberId) {
+    await logWhatsappNotification({
+      bookingId,
+      recipientPhone: to,
+      recipientType,
+      messageType,
+      status: 'WA_ME_LINK',
+    });
+    return { sent: false, mode: 'wa_me_link' };
   }
-  return { sent: true, mode: 'cloud_api' };
+
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetch(`https://graph.facebook.com/v20.0/${phoneNumberId}/messages`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          to,
+          type: 'text',
+          text: { body: message },
+        }),
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        if (res.status >= 500 && attempt < 3) {
+          await new Promise((r) => setTimeout(r, 400 * attempt));
+          continue;
+        }
+        throw new Error(`WhatsApp API ${res.status}: ${errText}`);
+      }
+      const json = await res.json();
+      const providerMessageId = json?.messages?.[0]?.id || null;
+      await logWhatsappNotification({
+        bookingId,
+        recipientPhone: to,
+        recipientType,
+        messageType,
+        status: 'SENT',
+        providerMessageId,
+      });
+      return { sent: true, mode: 'cloud_api', providerMessageId };
+    } catch (err) {
+      lastErr = err;
+      if (attempt < 3) {
+        await new Promise((r) => setTimeout(r, 400 * attempt));
+      }
+    }
+  }
+
+  await logWhatsappNotification({
+    bookingId,
+    recipientPhone: to,
+    recipientType,
+    messageType,
+    status: 'FAILED',
+    errorMessage: lastErr ? lastErr.message : 'WhatsApp Cloud API failed',
+  });
+  throw lastErr;
 }
 
 function buildUpiUri(upiId, ownerName, amount, bookingId, scheme = 'upi://pay') {
@@ -1249,27 +1338,36 @@ app.post(
       const ticketUrl = `${origin}/ticket.html?id=${encodeURIComponent(bookingId)}&phone=${encodeURIComponent(booking.booker_phone)}`;
 
       const approveToken = signToken({
+        jti: crypto.randomUUID(),
         bookingId,
         purpose: 'owner_quick_approve',
-        exp: Date.now() + 5 * 24 * 60 * 60 * 1000, // 5 days retention
+        exp: Date.now() + 5 * 24 * 60 * 60 * 1000,
       });
       const reviewUrl = `${origin}/api/owner-review?token=${encodeURIComponent(approveToken)}`;
+      const rejectUrl = `${origin}/api/owner-review?token=${encodeURIComponent(approveToken)}&mode=reject`;
 
-      const ownerWhatsapp = await getSetting('owner_whatsapp', process.env.OWNER_WHATSAPP || '919164803100');
-      const owner2Whatsapp = await getSetting('owner2_whatsapp', process.env.OWNER2_WHATSAPP || '917795803100');
-      const ownerMsg = buildOwnerNotificationMessage(updatedBooking, reviewUrl);
+      const approvers = (await getAuthorizedApprovers()).filter((a) => a.active !== false);
+      const ownerWhatsapp = approvers[0]?.phone || (await getSetting('owner_whatsapp', process.env.OWNER_WHATSAPP || '919164803100'));
+      const owner2Whatsapp = approvers[1]?.phone || (await getSetting('owner2_whatsapp', process.env.OWNER2_WHATSAPP || '917795803100'));
+      const ownerMsg = buildOwnerNotificationMessage(updatedBooking, reviewUrl, rejectUrl);
       const ownerWhatsappUrl = buildWhatsAppUrl(ownerWhatsapp, ownerMsg);
       const owner2WhatsappUrl = buildWhatsAppUrl(owner2Whatsapp, ownerMsg);
 
       let ownerCloudResult = { sent: false, mode: 'wa_me_link' };
-      try {
-        ownerCloudResult = await sendWhatsAppCloudIfConfigured(ownerWhatsapp, ownerMsg);
-        if (owner2Whatsapp && owner2Whatsapp !== ownerWhatsapp) {
-          await sendWhatsAppCloudIfConfigured(owner2Whatsapp, ownerMsg);
+      for (const approver of approvers) {
+        try {
+          const r = await sendWhatsAppCloudIfConfigured(approver.phone, ownerMsg, {
+            bookingId,
+            recipientType: 'OWNER_APPROVER',
+            messageType: 'APPROVAL_REQUEST',
+          });
+          if (r.sent) ownerCloudResult = r;
+        } catch (waErr) {
+          console.error(`Owner WhatsApp Cloud API warning (${approver.phone}):`, waErr.message);
         }
-      } catch (waErr) {
-        console.error('Owner WhatsApp Cloud API warning:', waErr.message);
       }
+
+      emitRealtimeUpdate('booking_pending', { bookingId, status: 'PENDING_VERIFICATION' });
 
       await logAudit({
         bookingId,
@@ -1511,6 +1609,12 @@ app.post('/api/owner-quick-reject', async (req, res) => {
     if (!booking) {
       return res.status(404).json({ error: 'Booking not found.' });
     }
+    if (payload.jti && (await isApprovalTokenUsed(payload.jti))) {
+      return res.status(409).json({ error: 'This approval/rejection link has already been used.' });
+    }
+    if (booking.status !== 'PENDING_VERIFICATION') {
+      return res.status(409).json({ error: `Booking is already ${booking.status}. Duplicate action blocked.` });
+    }
     const reason = String(req.body?.reason || 'Payment not received / Invalid screenshot').trim().slice(0, 240);
     await updateBooking(booking.id, {
       status: 'REJECTED',
@@ -1518,6 +1622,8 @@ app.post('/api/owner-quick-reject', async (req, res) => {
       verified_by: 'OWNER_DISAPPROVED',
       rejection_reason: reason,
     });
+    if (payload.jti) await markApprovalTokenUsed(payload.jti, booking.id, 'REJECTED');
+    emitRealtimeUpdate('booking_rejected', { bookingId: booking.id, status: 'REJECTED' });
     await logAudit({
       bookingId: booking.id,
       action: 'PAYMENT_DISAPPROVED',
@@ -1526,7 +1632,7 @@ app.post('/api/owner-quick-reject', async (req, res) => {
       ipAddress: getClientIp(req),
     });
 
-    const buyerMsg = `❌ *Malgudi Events NY 2027 — Payment Not Verified*\nBooking ID: ${booking.id}\nReason: ${reason}\nPlease contact helpline 77958 03100 / 82771 65771.`;
+    const buyerMsg = `❌ *Malgudi Events NY 2027 — Payment Not Verified*\nBooking ID: ${booking.id}\nReason: ${reason}\nPlease contact helpline 91648 03100 / 77958 03100.`;
     res.json({
       ok: true,
       status: 'REJECTED',
@@ -1538,7 +1644,7 @@ app.post('/api/owner-quick-reject', async (req, res) => {
   }
 });
 
-// 1-Click Owner WhatsApp Approval -> Generates signed ticket, sends Email/WA Cloud, and opens Buyer WhatsApp
+// 1-Click Owner WhatsApp Approval -> Single-use token check, generates signed ticket, sends Email/WA Cloud, and opens Buyer WhatsApp
 app.get('/api/owner-quick-approve', async (req, res) => {
   try {
     const token = String(req.query.token || '');
@@ -1549,14 +1655,20 @@ app.get('/api/owner-quick-approve', async (req, res) => {
     if (!(await isAuthorizedOwnerRequest(req))) {
       return res.redirect(`/api/owner-review?token=${encodeURIComponent(token)}`);
     }
+    if (payload.jti && (await isApprovalTokenUsed(payload.jti))) {
+      return res.status(409).send('<h2>This single-use approval link has already been used.</h2>');
+    }
 
     const booking = await getBooking(payload.bookingId);
     if (!booking) {
       return res.status(404).send('<h2>Booking not found.</h2>');
     }
+    if (booking.status === 'REJECTED' || booking.status === 'CANCELLED') {
+      return res.status(409).send(`<h2>Booking ${booking.id} was already ${booking.status} and cannot be approved.</h2>`);
+    }
 
     let updatedBooking = booking;
-    if (booking.status !== 'APPROVED') {
+    if (booking.status !== 'APPROVED' && booking.status !== 'CONFIRMED') {
       const ticketSignature = signTicket(booking.id, booking.booker_phone, booking.total_amount);
       const items = JSON.parse(booking.items_json || '[]');
       const tickets = Array.isArray(booking.tickets) && booking.tickets.length > 0
@@ -1572,6 +1684,7 @@ app.get('/api/owner-quick-approve', async (req, res) => {
       });
       await adjustTierSoldCount(items, 1);
     }
+    if (payload.jti) await markApprovalTokenUsed(payload.jti, booking.id, 'APPROVED');
 
     const origin = `${req.protocol}://${req.get('host')}`;
     const ticketUrl = `${origin}/ticket.html?id=${encodeURIComponent(booking.id)}&phone=${encodeURIComponent(booking.booker_phone)}`;
@@ -1586,10 +1699,21 @@ app.get('/api/owner-quick-approve', async (req, res) => {
     const buyerWaMsg = buildWhatsAppTicketMessage(updatedBooking, ticketUrl);
     const buyerWhatsappUrl = buildWhatsAppUrl(booking.booker_phone, buyerWaMsg);
     try {
-      await sendWhatsAppCloudIfConfigured(booking.booker_phone, buyerWaMsg);
+      const waRes = await sendWhatsAppCloudIfConfigured(booking.booker_phone, buyerWaMsg, {
+        bookingId: booking.id,
+        recipientType: 'CUSTOMER',
+        messageType: 'TICKET_DELIVERY',
+      });
+      await updateBooking(booking.id, {
+        whatsapp_status: waRes.sent ? 'SENT' : 'WA_ME_LINK',
+        whatsapp_sent_at: new Date().toISOString(),
+      });
     } catch (waErr) {
       console.error('Quick approve WA Cloud warning:', waErr.message);
+      await updateBooking(booking.id, { whatsapp_status: 'FAILED' });
     }
+
+    emitRealtimeUpdate('booking_approved', { bookingId: booking.id, status: 'APPROVED' });
 
     await logAudit({
       bookingId: booking.id,
@@ -1599,7 +1723,7 @@ app.get('/api/owner-quick-approve', async (req, res) => {
       ipAddress: getClientIp(req),
     });
 
-    // Immediately redirect straight to Buyer's WhatsApp with E-Ticket (no extra confirmation step)
+    // Immediately redirect straight to Buyer's WhatsApp with E-Ticket
     res.redirect(302, buyerWhatsappUrl);
   } catch (err) {
     console.error('Error in owner-quick-approve:', err);
@@ -1625,47 +1749,61 @@ app.get('/api/bookings/by-phone/:phone', async (req, res) => {
     const booking =
       matches.find((b) => b.status === 'APPROVED' || b.status === 'CONFIRMED') || matches[0];
 
-    const response = {
-      bookingId: booking.id,
-      bookerName: booking.booker_name,
-      bookerEmail: booking.booker_email,
-      bookerPhone: booking.booker_phone,
-      guestNames: booking.guest_names,
-      items: JSON.parse(booking.items_json),
-      totalGuests: booking.total_guests,
-      totalAmount: booking.total_amount,
-      status: booking.status,
-      utrNumber: booking.utr_number,
-      paymentSubmittedAt: booking.payment_submitted_at,
-      verifiedAt: booking.verified_at,
-      rejectionReason: booking.rejection_reason,
-      checkedIn: Boolean(booking.checked_in),
-      checkedInAt: booking.checked_in_at || null,
-      createdAt: booking.created_at,
+    const formatCustomerBooking = async (b, includeQr = false) => {
+      const origin = `${req.protocol}://${req.get('host')}`;
+      const ticketUrl = `${origin}/ticket.html?id=${encodeURIComponent(b.id)}&phone=${encodeURIComponent(b.booker_phone)}`;
+      const pdfUrl = `${origin}/api/bookings/${encodeURIComponent(b.id)}/pdf?phone=${encodeURIComponent(b.booker_phone)}`;
+      const isApproved = b.status === 'CONFIRMED' || b.status === 'APPROVED';
+      const hasTicket = isApproved && Boolean(b.ticket_signature);
+      const waSent = b.whatsapp_status === 'SENT' || Boolean(b.whatsapp_sent_at);
+
+      let displayStatus = 'PENDING APPROVAL';
+      if (b.status === 'REJECTED' || b.status === 'CANCELLED') displayStatus = 'REJECTED';
+      else if (waSent) displayStatus = 'SENT ON WHATSAPP';
+      else if (hasTicket) displayStatus = 'TICKET GENERATED';
+      else if (isApproved) displayStatus = 'APPROVED';
+
+      const obj = {
+        bookingId: b.id,
+        bookerName: b.booker_name,
+        bookerEmail: b.booker_email,
+        bookerPhone: b.booker_phone,
+        guestNames: b.guest_names,
+        items: JSON.parse(b.items_json || '[]'),
+        totalGuests: b.total_guests,
+        totalAmount: b.total_amount,
+        status: b.status,
+        displayStatus,
+        whatsappStatus: b.whatsapp_status || 'PENDING',
+        paymentMode: b.payment_mode || 'UPI',
+        utrNumber: b.utr_number,
+        paymentSubmittedAt: b.payment_submitted_at,
+        verifiedAt: b.verified_at,
+        rejectionReason: b.rejection_reason,
+        checkedIn: Boolean(b.checked_in),
+        checkedInAt: b.checked_in_at || null,
+        createdAt: b.created_at,
+        tickets: b.tickets || [],
+        ticketUrl,
+        pdfUrl,
+      };
+
+      if (includeQr && hasTicket) {
+        const qrPayload = JSON.stringify({ id: b.id, sig: b.ticket_signature });
+        obj.ticketQrDataUrl = await QRCode.toDataURL(qrPayload, {
+          width: 260,
+          margin: 2,
+          color: { dark: '#1a0a0e', light: '#ffffff' },
+        });
+        obj.ticketSignature = b.ticket_signature;
+        const waMsg = buildWhatsAppTicketMessage(b, ticketUrl);
+        obj.whatsappUrl = buildWhatsAppUrl(b.booker_phone, waMsg);
+      }
+      return obj;
     };
 
-    if ((booking.status === 'CONFIRMED' || booking.status === 'APPROVED') && booking.ticket_signature) {
-      const qrPayload = JSON.stringify({
-        id: booking.id,
-        sig: booking.ticket_signature,
-      });
-      response.ticketQrDataUrl = await QRCode.toDataURL(qrPayload, {
-        width: 260,
-        margin: 2,
-        color: { dark: '#1a0a0e', light: '#ffffff' },
-      });
-      response.ticketSignature = booking.ticket_signature;
-      response.paymentMode = booking.payment_mode || 'UPI';
-      response.tickets = booking.tickets || [];
-
-      const origin = `${req.protocol}://${req.get('host')}`;
-      const ticketUrl = `${origin}/ticket.html?id=${encodeURIComponent(booking.id)}&phone=${encodeURIComponent(booking.booker_phone)}`;
-      const pdfUrl = `${origin}/api/bookings/${encodeURIComponent(booking.id)}/pdf?phone=${encodeURIComponent(booking.booker_phone)}`;
-      const waMsg = buildWhatsAppTicketMessage(booking, ticketUrl);
-      response.ticketUrl = ticketUrl;
-      response.pdfUrl = pdfUrl;
-      response.whatsappUrl = buildWhatsAppUrl(booking.booker_phone, waMsg);
-    }
+    const response = await formatCustomerBooking(booking, true);
+    response.bookings = await Promise.all(matches.map((m) => formatCustomerBooking(m, false)));
 
     res.json(response);
   } catch (err) {
@@ -1905,11 +2043,15 @@ app.get('/api/admin/dashboard', requireAdmin, async (req, res) => {
   const stats = await getStats();
   const eventConfig = await getEventConfig();
   const tiersMap = await getTicketTiers();
+  const approvers = await getAuthorizedApprovers();
+  const whatsappLogs = await listWhatsappLogs(100);
 
   res.json({
     stats,
     eventConfig,
     tiers: Object.values(tiersMap),
+    approvers,
+    whatsappLogs,
     settings: {
       ownerUpiId: await getSetting('owner_upi_id', process.env.OWNER_UPI_ID || 'mamathadhatri@ybl'),
       ownerName: await getSetting('owner_name', process.env.OWNER_NAME || 'Malgudi Events'),
@@ -2222,10 +2364,21 @@ app.post('/api/admin/bookings/direct-issue', requireAdmin, upload.single('screen
 
     let whatsappCloudResult = { sent: false, mode: 'wa_me_link' };
     try {
-      whatsappCloudResult = await sendWhatsAppCloudIfConfigured(cleanPhone, whatsappMessage);
+      whatsappCloudResult = await sendWhatsAppCloudIfConfigured(cleanPhone, whatsappMessage, {
+        bookingId,
+        recipientType: 'CUSTOMER',
+        messageType: 'TICKET_DELIVERY',
+      });
+      await updateBooking(bookingId, {
+        whatsapp_status: whatsappCloudResult.sent ? 'SENT' : 'WA_ME_LINK',
+        whatsapp_sent_at: new Date().toISOString(),
+      });
     } catch (waErr) {
       console.error('WhatsApp Cloud API warning:', waErr.message);
+      await updateBooking(bookingId, { whatsapp_status: 'FAILED' });
     }
+
+    emitRealtimeUpdate('booking_direct_issued', { bookingId, status: 'APPROVED' });
 
     await logAudit({
       bookingId,
@@ -2300,10 +2453,21 @@ app.post('/api/admin/bookings/:bookingId/approve', requireAdmin, async (req, res
     const whatsappUrl = buildWhatsAppUrl(booking.booker_phone, whatsappMessage);
     let whatsappCloudResult = { sent: false, mode: 'wa_me_link' };
     try {
-      whatsappCloudResult = await sendWhatsAppCloudIfConfigured(booking.booker_phone, whatsappMessage);
+      whatsappCloudResult = await sendWhatsAppCloudIfConfigured(booking.booker_phone, whatsappMessage, {
+        bookingId,
+        recipientType: 'CUSTOMER',
+        messageType: 'TICKET_DELIVERY',
+      });
+      await updateBooking(bookingId, {
+        whatsapp_status: whatsappCloudResult.sent ? 'SENT' : 'WA_ME_LINK',
+        whatsapp_sent_at: new Date().toISOString(),
+      });
     } catch (waErr) {
       console.error('WhatsApp Cloud API warning:', waErr.message);
+      await updateBooking(bookingId, { whatsapp_status: 'FAILED' });
     }
+
+    emitRealtimeUpdate('booking_approved', { bookingId, status: 'APPROVED' });
 
     await logAudit({
       bookingId,
@@ -2350,6 +2514,8 @@ app.post('/api/admin/bookings/:bookingId/reject', requireAdmin, async (req, res)
     rejection_reason: reason,
   });
 
+  emitRealtimeUpdate('booking_rejected', { bookingId, status: 'REJECTED' });
+
   await logAudit({
     bookingId,
     action: 'PAYMENT_REJECTED',
@@ -2359,6 +2525,60 @@ app.post('/api/admin/bookings/:bookingId/reject', requireAdmin, async (req, res)
   });
 
   res.json({ ok: true, bookingId, status: 'REJECTED', reason });
+});
+
+// Authorized WhatsApp Approvers Management
+app.get('/api/admin/approvers', requireAdmin, async (req, res) => {
+  const approvers = await getAuthorizedApprovers();
+  res.json({ approvers });
+});
+
+app.post('/api/admin/approvers', requireAdmin, async (req, res) => {
+  const name = String(req.body?.name || '').trim().slice(0, 60);
+  const rawPhone = String(req.body?.phone || '').replace(/\D/g, '');
+  const role = String(req.body?.role || 'Authorized Approver').trim().slice(0, 40);
+  const phone = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
+
+  if (name.length < 2 || !/^91[6-9]\d{9}$/.test(phone)) {
+    return res.status(400).json({ error: 'Please enter a valid name and 10-digit Indian WhatsApp number.' });
+  }
+
+  const list = await getAuthorizedApprovers();
+  const idx = list.findIndex((a) => a.phone === phone);
+  if (idx >= 0) {
+    list[idx] = { ...list[idx], name, role, active: true };
+  } else {
+    list.push({ phone, name, role, active: true });
+  }
+  await saveAuthorizedApprovers(list);
+  emitRealtimeUpdate('approvers_updated', {});
+  await logAudit({
+    action: 'APPROVER_ADDED',
+    actor: req.adminUser,
+    details: `${name} (${phone})`,
+    ipAddress: getClientIp(req),
+  });
+  res.json({ ok: true, approvers: list });
+});
+
+app.delete('/api/admin/approvers/:phone', requireAdmin, async (req, res) => {
+  const target = String(req.params.phone || '').replace(/\D/g, '');
+  const list = (await getAuthorizedApprovers()).filter((a) => a.phone !== target);
+  await saveAuthorizedApprovers(list);
+  emitRealtimeUpdate('approvers_updated', {});
+  await logAudit({
+    action: 'APPROVER_REMOVED',
+    actor: req.adminUser,
+    details: target,
+    ipAddress: getClientIp(req),
+  });
+  res.json({ ok: true, approvers: list });
+});
+
+// WhatsApp Delivery Logs
+app.get('/api/admin/whatsapp-logs', requireAdmin, async (req, res) => {
+  const logs = await listWhatsappLogs(150);
+  res.json({ logs });
 });
 
 // Update Owner UPI ID, Name, WhatsApp & Bank Account

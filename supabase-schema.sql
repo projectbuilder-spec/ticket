@@ -28,9 +28,30 @@ create table if not exists bookings (
   rejection_reason text,
   ticket_signature text,
   tickets jsonb default '[]'::jsonb,
+  whatsapp_status text default 'PENDING',
+  whatsapp_sent_at timestamptz,
   checked_in integer default 0,
   checked_in_at timestamptz,
   expires_at timestamptz,
+  created_at timestamptz default now()
+);
+
+create table if not exists used_approval_tokens (
+  jti text primary key,
+  booking_id text not null,
+  action text not null,
+  used_at timestamptz default now()
+);
+
+create table if not exists whatsapp_logs (
+  id bigserial primary key,
+  booking_id text,
+  recipient_phone text not null,
+  recipient_type text not null,
+  message_type text not null,
+  status text not null,
+  provider_message_id text,
+  error_message text,
   created_at timestamptz default now()
 );
 
@@ -64,6 +85,9 @@ alter table bookings disable row level security;
 alter table settings disable row level security;
 alter table coupons disable row level security;
 alter table audit_logs disable row level security;
+alter table used_approval_tokens disable row level security;
+alter table whatsapp_logs disable row level security;
 
-grant all on table bookings, settings, coupons, audit_logs to anon, authenticated, service_role;
+grant all on table bookings, settings, coupons, audit_logs, used_approval_tokens, whatsapp_logs to anon, authenticated, service_role;
 grant usage, select on sequence audit_logs_id_seq to anon, authenticated, service_role;
+grant usage, select on sequence whatsapp_logs_id_seq to anon, authenticated, service_role;

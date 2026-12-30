@@ -18,7 +18,10 @@ function handleSupabaseFallback(op, error) {
   if (
     msg.includes('row-level security') ||
     msg.includes('permission denied') ||
-    msg.includes('JWT')
+    msg.includes('JWT') ||
+    msg.includes('fetch failed') ||
+    msg.includes('ENOTFOUND') ||
+    msg.includes('ECONNREFUSED')
   ) {
     console.warn(`[Supabase fallback -> local store] ${op}: ${msg}`);
     USE_SUPABASE = false;
@@ -479,15 +482,21 @@ async function getStats() {
   const all = await listBookings('ALL');
   let pendingCount = 0;
   let approvedCount = 0;
+  let rejectedCount = 0;
   let failedCount = 0;
   let refundedCount = 0;
+  let ticketsGeneratedCount = 0;
+  let whatsappSentCount = 0;
   let verifiedRevenue = 0;
   let confirmedGuests = 0;
 
   for (const b of all) {
     if (b.status === 'PENDING_VERIFICATION' || b.status === 'PAYMENT_INITIATED' || b.status === 'PAYMENT_PENDING') {
       pendingCount++;
-    } else if (b.status === 'PAYMENT_FAILED' || b.status === 'REJECTED' || b.status === 'CANCELLED') {
+    } else if (b.status === 'REJECTED') {
+      rejectedCount++;
+      failedCount++;
+    } else if (b.status === 'PAYMENT_FAILED' || b.status === 'CANCELLED') {
       failedCount++;
     } else if (b.status === 'REFUNDED') {
       refundedCount++;
@@ -495,6 +504,14 @@ async function getStats() {
       approvedCount++;
       verifiedRevenue += Number(b.total_amount || 0);
       confirmedGuests += Number(b.total_guests || 0);
+      if (Array.isArray(b.tickets) && b.tickets.length > 0) {
+        ticketsGeneratedCount += b.tickets.length;
+      } else if (b.ticket_signature) {
+        ticketsGeneratedCount += 1;
+      }
+    }
+    if (b.whatsapp_status === 'SENT' || b.whatsapp_sent_at) {
+      whatsappSentCount++;
     }
   }
 
@@ -503,12 +520,131 @@ async function getStats() {
     pendingCount,
     approvedCount,
     confirmedCount: approvedCount,
+    rejectedCount,
     failedCount,
-    rejectedCount: failedCount,
     refundedCount,
+    ticketsGeneratedCount,
+    whatsappSentCount,
     verifiedRevenue,
     confirmedGuests,
   };
+}
+
+// Single-use approval token tracking (prevents replay / duplicate approvals)
+async function isApprovalTokenUsed(jti) {
+  if (!jti) return false;
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('used_approval_tokens')
+      .select('jti')
+      .eq('jti', jti)
+      .maybeSingle();
+    if (!error) return Boolean(data);
+    if (!handleSupabaseFallback('isApprovalTokenUsed', error)) throw new Error(error.message);
+  }
+  if (USE_KV) {
+    const val = await kvCommand(['GET', `used_tok:${jti}`]);
+    return Boolean(val);
+  }
+  const store = loadLocalStore();
+  return Boolean(store.usedTokens && store.usedTokens[jti]);
+}
+
+async function markApprovalTokenUsed(jti, bookingId, action) {
+  if (!jti) return;
+  if (USE_SUPABASE) {
+    const { error } = await supabase
+      .from('used_approval_tokens')
+      .upsert({ jti, booking_id: bookingId, action, used_at: new Date().toISOString() }, { onConflict: 'jti' });
+    if (!error) return;
+    if (!handleSupabaseFallback('markApprovalTokenUsed', error)) throw new Error(error.message);
+  }
+  if (USE_KV) {
+    await kvCommand(['SET', `used_tok:${jti}`, JSON.stringify({ bookingId, action, usedAt: new Date().toISOString() })]);
+    return;
+  }
+  const store = loadLocalStore();
+  if (!store.usedTokens) store.usedTokens = {};
+  store.usedTokens[jti] = { bookingId, action, usedAt: new Date().toISOString() };
+  saveLocalStore(store);
+}
+
+// Authorized WhatsApp Approvers
+const DEFAULT_APPROVERS = [
+  { phone: '919164803100', name: 'Owner 1', role: 'Primary Owner', active: true },
+  { phone: '917795803100', name: 'Owner 2', role: 'Co-Owner', active: true },
+];
+
+async function getAuthorizedApprovers() {
+  const raw = await getSetting('authorized_approvers', '');
+  if (!raw) return JSON.parse(JSON.stringify(DEFAULT_APPROVERS));
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : JSON.parse(JSON.stringify(DEFAULT_APPROVERS));
+  } catch {
+    return JSON.parse(JSON.stringify(DEFAULT_APPROVERS));
+  }
+}
+
+async function saveAuthorizedApprovers(list) {
+  await setSetting('authorized_approvers', JSON.stringify(list));
+  return list;
+}
+
+// WhatsApp Delivery Logs
+async function logWhatsappNotification({
+  bookingId = null,
+  recipientPhone,
+  recipientType = 'CUSTOMER',
+  messageType = 'TICKET_DELIVERY',
+  status = 'WA_ME_LINK',
+  providerMessageId = null,
+  errorMessage = null,
+}) {
+  const entry = {
+    booking_id: bookingId,
+    recipient_phone: String(recipientPhone || ''),
+    recipient_type: recipientType,
+    message_type: messageType,
+    status,
+    provider_message_id: providerMessageId,
+    error_message: errorMessage,
+    created_at: new Date().toISOString(),
+  };
+  if (USE_SUPABASE) {
+    const { error } = await supabase.from('whatsapp_logs').insert(entry);
+    if (!error) return entry;
+    handleSupabaseFallback('logWhatsappNotification', error);
+  }
+  if (USE_KV) {
+    await kvCommand(['LPUSH', 'wa:logs', JSON.stringify(entry)]);
+    await kvCommand(['LTRIM', 'wa:logs', 0, 499]);
+    return entry;
+  }
+  const store = loadLocalStore();
+  if (!store.whatsappLogs) store.whatsappLogs = [];
+  store.whatsappLogs.unshift(entry);
+  if (store.whatsappLogs.length > 500) store.whatsappLogs.length = 500;
+  saveLocalStore(store);
+  return entry;
+}
+
+async function listWhatsappLogs(limit = 100) {
+  if (USE_SUPABASE) {
+    const { data, error } = await supabase
+      .from('whatsapp_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (!error) return data || [];
+    if (!handleSupabaseFallback('listWhatsappLogs', error)) throw new Error(error.message);
+  }
+  if (USE_KV) {
+    const raw = (await kvCommand(['LRANGE', 'wa:logs', 0, limit - 1])) || [];
+    return raw.map((item) => JSON.parse(item));
+  }
+  const store = loadLocalStore();
+  return (store.whatsappLogs || []).slice(0, limit);
 }
 
 async function logAudit({ bookingId = null, action, actor, details = '', ipAddress = '' }) {
@@ -724,6 +860,12 @@ module.exports = {
   listBookings,
   getStats,
   logAudit,
+  isApprovalTokenUsed,
+  markApprovalTokenUsed,
+  getAuthorizedApprovers,
+  saveAuthorizedApprovers,
+  logWhatsappNotification,
+  listWhatsappLogs,
   getCoupon,
   upsertCoupon,
   listCoupons,

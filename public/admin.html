@@ -11,43 +11,69 @@
   <style>
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: 14px;
-      margin-bottom: 24px;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
     }
     .stat-box {
       background: #ffffff;
       border: 1px solid #e2e8f0;
       border-radius: 14px;
-      padding: 16px;
+      padding: 14px 16px;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
     .stat-val {
-      font-size: 1.55rem;
+      font-size: 1.45rem;
       font-weight: 800;
       color: #1e1b4b;
     }
     .stat-lbl {
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       color: var(--text-muted);
       text-transform: uppercase;
+      font-weight: 700;
+    }
+    .admin-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 20px;
+      padding: 10px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+    }
+    .tab-pill {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-pill.active {
+      background: #1e1b4b;
+      color: #ffffff;
+      border-color: #1e1b4b;
     }
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.86rem;
+      font-size: 0.84rem;
     }
     th, td {
-      padding: 11px 9px;
+      padding: 10px 9px;
       text-align: left;
       border-bottom: 1px solid #e2e8f0;
       vertical-align: top;
     }
     th {
       color: #334155;
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       text-transform: uppercase;
-      letter-spacing: 0.8px;
+      letter-spacing: 0.7px;
     }
     .modal-backdrop {
       position: fixed;
@@ -88,12 +114,12 @@
         <div class="brand-badge">M27</div>
         <div>
           <div class="brand-title">MALGUDI EVENTS • OWNER PORTAL</div>
-          <div class="brand-sub">UPI Screenshot Verification, Inventory &amp; Gate QR Scanner</div>
+          <div class="brand-sub">Real-Time Approvals, Tickets, WhatsApp Delivery &amp; Gate QR Scanner</div>
         </div>
       </div>
       <nav class="nav-links">
         <a href="/" class="nav-btn">Public Booking</a>
-        <a href="/ticket.html" class="nav-btn">Track Ticket</a>
+        <a href="/ticket.html" class="nav-btn">Customer Dashboard</a>
         <button id="enable-bio-btn" class="nav-btn hidden" type="button">👆 Enable Fingerprint</button>
         <button id="logout-btn" class="nav-btn hidden" type="button">Logout</button>
       </nav>
@@ -102,7 +128,7 @@
     <!-- Login Section -->
     <section id="login-section" class="card" style="max-width: 440px; margin: 40px auto;">
       <h2 class="section-title">Owner Login</h2>
-      <p class="section-sub">Sign in with your password or fingerprint to approve screenshots, view approved guests, and scan gate QR tickets.</p>
+      <p class="section-sub">Sign in with your password or fingerprint to approve requests, manage tickets, and scan gate QR codes.</p>
       <div id="login-error" class="alert alert-error hidden"></div>
       <form id="login-form">
         <div class="form-group">
@@ -120,239 +146,318 @@
 
     <!-- Dashboard Section -->
     <main id="dashboard-section" class="hidden">
+      <!-- 7 Live Counters -->
       <div class="stats-grid">
         <div class="stat-box"><div class="stat-val" id="st-total">0</div><div class="stat-lbl">Total Bookings</div></div>
-        <div class="stat-box"><div class="stat-val" id="st-approved">0</div><div class="stat-lbl">Confirmed Payments</div></div>
-        <div class="stat-box"><div class="stat-val" id="st-pending">0</div><div class="stat-lbl">Pending Payments</div></div>
-        <div class="stat-box"><div class="stat-val" id="st-failed">0</div><div class="stat-lbl">Failed / Cancelled</div></div>
-        <div class="stat-box"><div class="stat-val" id="st-revenue">₹0</div><div class="stat-lbl">Total Revenue</div></div>
-        <div class="stat-box"><div class="stat-val" id="st-guests">0</div><div class="stat-lbl">Confirmed Guests</div></div>
+        <div class="stat-box"><div class="stat-val" id="st-pending" style="color:#b45309;">0</div><div class="stat-lbl">Pending Approvals</div></div>
+        <div class="stat-box"><div class="stat-val" id="st-approved" style="color:#047857;">0</div><div class="stat-lbl">Approved Bookings</div></div>
+        <div class="stat-box"><div class="stat-val" id="st-rejected" style="color:#dc2626;">0</div><div class="stat-lbl">Rejected Bookings</div></div>
+        <div class="stat-box"><div class="stat-val" id="st-tickets">0</div><div class="stat-lbl">Tickets Generated</div></div>
+        <div class="stat-box"><div class="stat-val" id="st-wa">0</div><div class="stat-lbl">WhatsApp Sent</div></div>
+        <div class="stat-box"><div class="stat-val" id="st-revenue" style="color:#059669;">₹0</div><div class="stat-lbl">Total Amount</div></div>
       </div>
 
-      <div class="two-col-admin" style="display:grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px;">
-        <!-- UPI & Bank Settings -->
-        <section class="card" style="margin-bottom:0;">
+      <!-- 11-Section Navigation -->
+      <div class="admin-tabs" id="admin-tabs">
+        <button type="button" class="tab-pill active" data-sec="sec-overview">1. Overview</button>
+        <button type="button" class="tab-pill" data-sec="sec-pending">2. Pending Approval (<span id="tab-cnt-pending">0</span>)</button>
+        <button type="button" class="tab-pill" data-sec="sec-approved">3. Approved (<span id="tab-cnt-approved">0</span>)</button>
+        <button type="button" class="tab-pill" data-sec="sec-rejected">4. Rejected (<span id="tab-cnt-rejected">0</span>)</button>
+        <button type="button" class="tab-pill" data-sec="sec-all">5. All Bookings</button>
+        <button type="button" class="tab-pill" data-sec="sec-tickets">6. Generated Tickets</button>
+        <button type="button" class="tab-pill" data-sec="sec-whatsapp">7. WhatsApp Logs</button>
+        <button type="button" class="tab-pill" data-sec="sec-approvers">8. Approvers</button>
+        <button type="button" class="tab-pill" data-sec="sec-payments">9. Payment Records</button>
+        <button type="button" class="tab-pill" data-sec="sec-customers">10. Customers</button>
+        <button type="button" class="tab-pill" data-sec="sec-settings">11. Settings</button>
+      </div>
+
+      <!-- SECTION 1: Dashboard Overview & Direct Ticket Issuance -->
+      <section id="sec-overview" class="admin-sec">
+        <div class="card">
+          <h3 class="section-title" style="font-size:1.15rem;">🎟️ Direct Owner Ticket Issuance (Walk-In / Cash / VIP)</h3>
+          <p class="section-sub">Issue an instant signed E-Ticket directly without payment gateway.</p>
+          <form id="direct-issue-form" style="display:grid; gap:14px;">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
+              <div>
+                <label class="form-label" for="di-name">Buyer Full Name *</label>
+                <input class="form-input" id="di-name" type="text" required minlength="2" maxlength="80" placeholder="e.g. Kiran Kumar" />
+              </div>
+              <div>
+                <label class="form-label" for="di-phone">Buyer WhatsApp Mobile *</label>
+                <input class="form-input" id="di-phone" type="tel" required pattern="[6-9][0-9]{9}" maxlength="10" placeholder="9876543210" />
+              </div>
+              <div>
+                <label class="form-label" for="di-email">Buyer Email (Optional)</label>
+                <input class="form-input" id="di-email" type="email" placeholder="buyer@example.com" />
+              </div>
+              <div>
+                <label class="form-label" for="di-guests">Co-Guest Names (Optional)</label>
+                <input class="form-input" id="di-guests" type="text" placeholder="Partner / Squad names" />
+              </div>
+              <div>
+                <label class="form-label" for="di-screenshot">Payment Screenshot (Optional, .jpg/.png)</label>
+                <input class="form-input" id="di-screenshot" type="file" accept="image/png,image/jpeg,image/webp" />
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+              <div><label class="form-label" for="di-stag">Stag Entry (₹1,499)</label><input class="form-input di-qty" id="di-stag" data-tier="stag" type="number" min="0" max="500" value="0" /></div>
+              <div><label class="form-label" for="di-couple">Couple Pass (₹2,499)</label><input class="form-input di-qty" id="di-couple" data-tier="couple" type="number" min="0" max="500" value="0" /></div>
+              <div><label class="form-label" for="di-vip">VIP Couple (₹3,499)</label><input class="form-input di-qty" id="di-vip" data-tier="vip_couple" type="number" min="0" max="500" value="0" /></div>
+              <div><label class="form-label" for="di-kids">Kids Entry (₹599)</label><input class="form-input di-qty" id="di-kids" data-tier="kids" type="number" min="0" max="500" value="0" /></div>
+              <div><label class="form-label" for="di-group5">Group of 5 (₹6,499)</label><input class="form-input di-qty" id="di-group5" data-tier="group5" type="number" min="0" max="500" value="0" /></div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px;">
+              <button type="submit" id="di-submit-btn" class="btn-gold" style="width:auto; padding:11px 24px;">Issue Direct Soft-Copy Ticket →</button>
+              <div id="di-result" style="font-size:0.9rem;"></div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- SECTION 2: Pending Approval Requests -->
+      <section id="sec-pending" class="admin-sec hidden">
+        <div class="card" style="border-color:#f59e0b;">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+            <div>
+              <h2 class="section-title" style="margin:0;">⏳ Pending Approval Requests</h2>
+              <p class="section-sub" style="margin:4px 0 0;">Verify payment screenshot and approve to generate ticket &amp; send on WhatsApp.</p>
+            </div>
+            <span class="status-pill status-PENDING_VERIFICATION" id="ss-queue-count">0 Pending</span>
+          </div>
+          <div id="ss-approval-list" style="display:grid; gap:10px;"></div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: Approved Bookings -->
+      <section id="sec-approved" class="admin-sec hidden">
+        <div class="card" style="border-color:#a7f3d0;">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+            <div>
+              <h2 class="section-title" style="margin:0;">✅ Approved Bookings &amp; Payment Proofs (.jpg)</h2>
+              <p class="section-sub" style="margin:4px 0 0;">Confirmed bookings with Ticket IDs, PDF links, attached JPG screenshots, and WhatsApp delivery.</p>
+            </div>
+            <span class="status-pill status-APPROVED" id="approved-list-count">0 Approved</span>
+          </div>
+          <div id="approved-guests-list" style="display:grid; gap:10px;"></div>
+        </div>
+      </section>
+
+      <!-- SECTION 4: Rejected Bookings -->
+      <section id="sec-rejected" class="admin-sec hidden">
+        <div class="card" style="border-color:#fecaca;">
+          <h2 class="section-title">❌ Rejected Bookings</h2>
+          <p class="section-sub">Bookings rejected by owner with rejection reason.</p>
+          <div id="rejected-list" style="display:grid; gap:10px;"></div>
+        </div>
+      </section>
+
+      <!-- SECTION 5: All Bookings -->
+      <section id="sec-all" class="admin-sec hidden">
+        <div class="card">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px;">
+            <h2 class="section-title" style="margin:0;">All Bookings</h2>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input class="form-input" id="search-input" type="search" placeholder="Search Booking ID, Name, Phone..." style="width:240px; padding:7px 12px; font-size:0.84rem;" />
+              <a href="/api/admin/export-csv" class="btn-outline" style="padding:7px 14px; font-size:0.82rem; text-decoration:none;">⬇ Export CSV</a>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+            <button class="nav-btn filter-btn active" data-status="ALL">All</button>
+            <button class="nav-btn filter-btn" data-status="CONFIRMED">Approved</button>
+            <button class="nav-btn filter-btn" data-status="PENDING">Pending</button>
+            <button class="nav-btn filter-btn" data-status="FAILED">Rejected / Failed</button>
+            <button class="nav-btn filter-btn" data-status="REFUNDED">Refunded</button>
+          </div>
+
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Booking &amp; Ticket IDs</th>
+                  <th>Customer</th>
+                  <th>Passes &amp; Amount</th>
+                  <th>Payment Info</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="bookings-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 6: Generated Tickets & Gate Scanner -->
+      <section id="sec-tickets" class="admin-sec hidden">
+        <div class="card" style="margin-bottom:20px;">
+          <h3 class="section-title">📷 Gate QR Scanner &amp; Ticket Check-In</h3>
+          <p class="section-sub">Scan guest QR code or enter Booking ID / Ticket ID (`TKT-...`).</p>
+          <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+            <button type="button" id="start-cam-btn" class="btn-outline" style="padding:7px 14px; font-size:0.82rem;">📷 Start Camera QR Scan</button>
+            <button type="button" id="stop-cam-btn" class="btn-outline hidden" style="padding:7px 14px; font-size:0.82rem; border-color:#dc2626; color:#dc2626;">Stop Camera</button>
+          </div>
+          <div id="qr-reader" class="hidden"></div>
+          <form id="gate-form" style="display:flex; gap:10px; flex-wrap:wrap;">
+            <input class="form-input" id="gate-input" type="text" required placeholder='ME27-XXXXX, TKT-..., or {"id":"...","sig":"..."}' style="flex:1; min-width:220px;" />
+            <button type="submit" class="btn-gold" style="width:auto; padding:10px 18px;">Verify &amp; Check In</button>
+          </form>
+          <div id="gate-result" style="font-size:0.86rem; margin-top:10px;"></div>
+        </div>
+
+        <div class="card">
+          <h3 class="section-title">🎟️ All Generated Tickets</h3>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>Ticket ID</th><th>Booking ID</th><th>Attendee</th><th>Pass Tier</th><th>Check-In Status</th><th>PDF</th></tr>
+              </thead>
+              <tbody id="generated-tickets-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 7: WhatsApp Notifications -->
+      <section id="sec-whatsapp" class="admin-sec hidden">
+        <div class="card">
+          <h2 class="section-title">📲 WhatsApp Notifications Log</h2>
+          <p class="section-sub">Tracks owner approval alerts and automatic customer ticket deliveries.</p>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>Time</th><th>Booking ID</th><th>Recipient</th><th>Role</th><th>Type</th><th>Delivery Status</th></tr>
+              </thead>
+              <tbody id="wa-logs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 8: Authorized WhatsApp Approvers -->
+      <section id="sec-approvers" class="admin-sec hidden">
+        <div class="card">
+          <h2 class="section-title">🛡️ Authorized WhatsApp Approvers</h2>
+          <p class="section-sub">Only people listed here receive WhatsApp approval notifications and can approve bookings.</p>
+          <form id="approver-add-form" style="display:grid; grid-template-columns: 1fr 1fr 1fr auto; gap:10px; align-items:end; margin-bottom:18px;">
+            <div>
+              <label class="form-label" for="ap-name">Approver Name *</label>
+              <input class="form-input" id="ap-name" type="text" required placeholder="e.g. Owner 3" />
+            </div>
+            <div>
+              <label class="form-label" for="ap-phone">WhatsApp Number *</label>
+              <input class="form-input" id="ap-phone" type="tel" required placeholder="919876543210" />
+            </div>
+            <div>
+              <label class="form-label" for="ap-role">Role</label>
+              <input class="form-input" id="ap-role" type="text" placeholder="Co-Owner / Manager" />
+            </div>
+            <button type="submit" class="btn-gold" style="width:auto; padding:10px 18px;">+ Add Approver</button>
+          </form>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>WhatsApp Number</th><th>Role</th><th>Status</th><th>Action</th></tr>
+              </thead>
+              <tbody id="approvers-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 9: Payment Records -->
+      <section id="sec-payments" class="admin-sec hidden">
+        <div class="card">
+          <h2 class="section-title">💳 Payment Records</h2>
+          <p class="section-sub">All payment submissions, amounts, verification status, and screenshot proofs.</p>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>Booking ID</th><th>Customer</th><th>Mode</th><th>Reference</th><th>Amount</th><th>Status</th><th>Proof (.jpg)</th></tr>
+              </thead>
+              <tbody id="payments-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 10: Customer Details -->
+      <section id="sec-customers" class="admin-sec hidden">
+        <div class="card">
+          <h2 class="section-title">👥 Customer Directory</h2>
+          <p class="section-sub">Aggregated customer details across all bookings.</p>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>Customer Name</th><th>WhatsApp Mobile</th><th>Email</th><th>Total Bookings</th><th>Total Amount</th></tr>
+              </thead>
+              <tbody id="customers-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 11: Settings -->
+      <section id="sec-settings" class="admin-sec hidden">
+        <div class="card" style="margin-bottom:20px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <h3 class="section-title" style="font-size:1.1rem;margin:0;">UPI &amp; WhatsApp Settings</h3>
             <span id="pp-env-badge" class="status-pill status-APPROVED">UPI + WHATSAPP ACTIVE</span>
           </div>
           <form id="settings-form" style="display:grid; gap:10px; margin-top:12px;">
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-              <div>
-                <label class="form-label" for="set-upi">Receiver UPI ID</label>
-                <input class="form-input" id="set-upi" type="text" required />
-              </div>
-              <div>
-                <label class="form-label" for="set-name">Payee Display Name</label>
-                <input class="form-input" id="set-name" type="text" required />
-              </div>
+              <div><label class="form-label" for="set-upi">Receiver UPI ID</label><input class="form-input" id="set-upi" type="text" required /></div>
+              <div><label class="form-label" for="set-name">Payee Display Name</label><input class="form-input" id="set-name" type="text" required /></div>
             </div>
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-              <div>
-                <label class="form-label" for="set-acc">Bank Account Number</label>
-                <input class="form-input" id="set-acc" type="text" />
-              </div>
-              <div>
-                <label class="form-label" for="set-ifsc">IFSC Code</label>
-                <input class="form-input" id="set-ifsc" type="text" />
-              </div>
+              <div><label class="form-label" for="set-acc">Bank Account Number</label><input class="form-input" id="set-acc" type="text" /></div>
+              <div><label class="form-label" for="set-ifsc">IFSC Code</label><input class="form-input" id="set-ifsc" type="text" /></div>
             </div>
-            <div>
-              <label class="form-label" for="set-wa">Owner WhatsApp Number (With 91)</label>
-              <input class="form-input" id="set-wa" type="tel" required placeholder="919164803100" />
-            </div>
+            <div><label class="form-label" for="set-wa">Primary Owner WhatsApp Number (With 91)</label><input class="form-input" id="set-wa" type="tel" required placeholder="919164803100" /></div>
             <button type="submit" class="btn-outline" style="justify-self:start;">Save Payment Settings</button>
-            <div id="settings-msg" style="font-size:0.82rem; color:#86efac;"></div>
+            <div id="settings-msg" style="font-size:0.82rem;"></div>
           </form>
-        </section>
+        </div>
 
-        <!-- Gate QR Scanner & Verifier -->
-        <section class="card" style="margin-bottom:0;">
-          <h3 class="section-title" style="font-size:1.1rem;">📷 Gate QR Scanner &amp; Ticket Check-In</h3>
-          <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px;">Scan QR with camera or enter Booking ID / Ticket ID (`TKT-...`).</p>
-          <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
-            <button type="button" id="start-cam-btn" class="btn-outline" style="padding:7px 14px; font-size:0.82rem;">📷 Start Camera QR Scan</button>
-            <button type="button" id="stop-cam-btn" class="btn-outline hidden" style="padding:7px 14px; font-size:0.82rem; border-color:#ef4444; color:#fca5a5;">Stop Camera</button>
-          </div>
-          <div id="qr-reader" class="hidden"></div>
-          <form id="gate-form" style="display:grid; gap:10px;">
-            <input class="form-input" id="gate-input" type="text" required placeholder='ME27-XXXXX, TKT-..., or {"id":"...","sig":"..."}' />
-            <button type="submit" class="btn-gold" style="padding:10px 16px;">Verify &amp; Check In Guest</button>
-            <div id="gate-result" style="font-size:0.86rem; padding:8px 10px; border-radius:8px; background:rgba(0,0,0,0.25);"></div>
+        <div class="card" style="margin-bottom:20px;">
+          <h3 class="section-title" style="font-size:1.1rem;">🎪 Event Management &amp; Ticket Inventory</h3>
+          <form id="event-form" style="display:grid; gap:14px; margin-top:12px;">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+              <div><label class="form-label" for="ev-name">Event Name</label><input class="form-input" id="ev-name" type="text" required /></div>
+              <div><label class="form-label" for="ev-venue">Venue</label><input class="form-input" id="ev-venue" type="text" required /></div>
+              <div><label class="form-label" for="ev-date">Date &amp; Time Label</label><input class="form-input" id="ev-date" type="text" required /></div>
+            </div>
+            <div style="overflow-x:auto;">
+              <table>
+                <thead><tr><th>Tier</th><th>Price (₹)</th><th>Capacity</th><th>Sold</th><th>Remaining</th><th>Active</th></tr></thead>
+                <tbody id="inventory-tbody"></tbody>
+              </table>
+            </div>
+            <div style="display:flex; align-items:center; gap:12px;">
+              <button type="submit" class="btn-gold" style="width:auto; padding:10px 20px;">Save Event &amp; Inventory</button>
+              <span id="ev-msg" style="font-size:0.84rem;"></span>
+            </div>
           </form>
-        </section>
-      </div>
+        </div>
 
-      <!-- Event Management & Ticket Inventory -->
-      <section class="card" style="margin-bottom: 24px;">
-        <h3 class="section-title" style="font-size:1.15rem;">🎪 Event Management &amp; Ticket Inventory</h3>
-        <form id="event-form" style="display:grid; gap:14px; margin-top:12px;">
-          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
-            <div>
-              <label class="form-label" for="ev-name">Event Name</label>
-              <input class="form-input" id="ev-name" type="text" required />
-            </div>
-            <div>
-              <label class="form-label" for="ev-venue">Venue</label>
-              <input class="form-input" id="ev-venue" type="text" required />
-            </div>
-            <div>
-              <label class="form-label" for="ev-date">Date &amp; Time Label</label>
-              <input class="form-input" id="ev-date" type="text" required />
-            </div>
-          </div>
+        <div class="card">
+          <h3 class="section-title" style="font-size:1.1rem;">🏷️ Family &amp; VIP Coupons</h3>
+          <form id="coupon-create-form" style="display:grid; grid-template-columns: 1.2fr 0.8fr 0.8fr 1.2fr auto; gap:10px; align-items:end; margin-bottom:18px;">
+            <div><label class="form-label" for="cp-code">Coupon Code *</label><input class="form-input" id="cp-code" type="text" required placeholder="e.g. FAMILY15" style="text-transform:uppercase;" /></div>
+            <div><label class="form-label" for="cp-pct">Discount % *</label><input class="form-input" id="cp-pct" type="number" required min="1" max="100" placeholder="10" /></div>
+            <div><label class="form-label" for="cp-max">Max Uses</label><input class="form-input" id="cp-max" type="number" min="1" placeholder="Unlimited" /></div>
+            <div><label class="form-label" for="cp-note">Note</label><input class="form-input" id="cp-note" type="text" placeholder="For family" /></div>
+            <button type="submit" class="btn-gold" style="width:auto; padding:11px 18px;">+ Add Coupon</button>
+          </form>
           <div style="overflow-x:auto;">
             <table>
-              <thead>
-                <tr>
-                  <th>Tier</th>
-                  <th>Price (₹)</th>
-                  <th>Capacity</th>
-                  <th>Sold</th>
-                  <th>Remaining</th>
-                  <th>Active</th>
-                </tr>
-              </thead>
-              <tbody id="inventory-tbody"></tbody>
+              <thead><tr><th>Code</th><th>Discount</th><th>Used</th><th>Note</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="coupons-tbody"></tbody>
             </table>
           </div>
-          <div style="display:flex; align-items:center; gap:12px;">
-            <button type="submit" class="btn-gold" style="width:auto; padding:10px 20px;">Save Event &amp; Inventory</button>
-            <span id="ev-msg" style="font-size:0.84rem;"></span>
-          </div>
-        </form>
-      </section>
-
-      <!-- Family & VIP Coupons -->
-      <section class="card" style="margin-bottom: 24px;">
-        <h3 class="section-title" style="font-size:1.15rem;">🏷️ Family &amp; VIP Coupons</h3>
-        <form id="coupon-create-form" style="display:grid; grid-template-columns: 1.2fr 0.8fr 0.8fr 1.2fr auto; gap:10px; align-items:end; margin-bottom:18px;">
-          <div>
-            <label class="form-label" for="cp-code">Coupon Code *</label>
-            <input class="form-input" id="cp-code" type="text" required placeholder="e.g. FAMILY15" style="text-transform:uppercase;" />
-          </div>
-          <div>
-            <label class="form-label" for="cp-pct">Discount % *</label>
-            <input class="form-input" id="cp-pct" type="number" required min="1" max="100" placeholder="10" />
-          </div>
-          <div>
-            <label class="form-label" for="cp-max">Max Uses</label>
-            <input class="form-input" id="cp-max" type="number" min="1" placeholder="Unlimited" />
-          </div>
-          <div>
-            <label class="form-label" for="cp-note">Note</label>
-            <input class="form-input" id="cp-note" type="text" placeholder="For family" />
-          </div>
-          <button type="submit" class="btn-gold" style="width:auto; padding:11px 18px;">+ Add Coupon</button>
-        </form>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr><th>Code</th><th>Discount</th><th>Used</th><th>Note</th><th>Status</th><th>Actions</th></tr>
-            </thead>
-            <tbody id="coupons-tbody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- Direct Owner Ticket Issuance -->
-      <section class="card" style="margin-bottom: 24px;">
-        <h3 class="section-title" style="font-size:1.15rem;">🎟️ Direct Owner Ticket Issuance (Walk-In / Cash / VIP)</h3>
-        <form id="direct-issue-form" style="display:grid; gap:14px;">
-          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
-            <div>
-              <label class="form-label" for="di-name">Buyer Full Name *</label>
-              <input class="form-input" id="di-name" type="text" required minlength="2" maxlength="80" placeholder="e.g. Kiran Kumar" />
-            </div>
-            <div>
-              <label class="form-label" for="di-phone">Buyer WhatsApp Mobile *</label>
-              <input class="form-input" id="di-phone" type="tel" required pattern="[6-9][0-9]{9}" maxlength="10" placeholder="9876543210" />
-            </div>
-            <div>
-              <label class="form-label" for="di-email">Buyer Email (Optional)</label>
-              <input class="form-input" id="di-email" type="email" placeholder="buyer@example.com" />
-            </div>
-            <div>
-              <label class="form-label" for="di-guests">Co-Guest Names (Optional)</label>
-              <input class="form-input" id="di-guests" type="text" placeholder="Partner / Squad names" />
-            </div>
-            <div>
-              <label class="form-label" for="di-screenshot">Payment Screenshot (Optional, .jpg/.png)</label>
-              <input class="form-input" id="di-screenshot" type="file" accept="image/png,image/jpeg,image/webp" />
-            </div>
-          </div>
-
-          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
-            <div><label class="form-label" for="di-stag">Stag Entry (₹1,499)</label><input class="form-input di-qty" id="di-stag" data-tier="stag" type="number" min="0" max="500" value="0" /></div>
-            <div><label class="form-label" for="di-couple">Couple Pass (₹2,499)</label><input class="form-input di-qty" id="di-couple" data-tier="couple" type="number" min="0" max="500" value="0" /></div>
-            <div><label class="form-label" for="di-vip">VIP Couple (₹3,499)</label><input class="form-input di-qty" id="di-vip" data-tier="vip_couple" type="number" min="0" max="500" value="0" /></div>
-            <div><label class="form-label" for="di-kids">Kids Entry (₹599)</label><input class="form-input di-qty" id="di-kids" data-tier="kids" type="number" min="0" max="500" value="0" /></div>
-            <div><label class="form-label" for="di-group5">Group of 5 (₹6,499)</label><input class="form-input di-qty" id="di-group5" data-tier="group5" type="number" min="0" max="500" value="0" /></div>
-          </div>
-
-          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px;">
-            <button type="submit" id="di-submit-btn" class="btn-gold" style="width:auto; padding:11px 24px;">Issue Direct Soft-Copy Ticket →</button>
-            <div id="di-result" style="font-size:0.9rem;"></div>
-          </div>
-        </form>
-      </section>
-
-      <!-- Screenshot-Only 1-Click Approval Queue -->
-      <section class="card" style="margin-bottom: 24px; border: 1px solid #f59e0b;">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
-          <div>
-            <h2 class="section-title" style="margin:0;">📸 Screenshot Approvals (Line-by-Line)</h2>
-            <p class="section-sub" style="margin:4px 0 0;">Shows only bookings with payment screenshot attached. Click Approve to issue ticket &amp; send directly to consumer WhatsApp.</p>
-          </div>
-          <span class="status-pill status-PENDING_VERIFICATION" id="ss-queue-count">0 Pending</span>
-        </div>
-        <div id="ss-approval-list" style="display:grid; gap:10px;"></div>
-      </section>
-
-      <!-- Approved Guests & Attached Payment JPG Proofs -->
-      <section class="card" style="margin-bottom: 24px; border: 1px solid #a7f3d0;">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
-          <div>
-            <h2 class="section-title" style="margin:0;">✅ Approved Guests &amp; Payment Proofs (.jpg)</h2>
-            <p class="section-sub" style="margin:4px 0 0;">All approved customers with their name, phone number, amount paid, attached JPG screenshot, and WhatsApp E-Ticket resend.</p>
-          </div>
-          <span class="status-pill status-APPROVED" id="approved-list-count">0 Approved</span>
-        </div>
-        <div id="approved-guests-list" style="display:grid; gap:10px;"></div>
-      </section>
-
-      <!-- Bookings Search, Export & Management Table -->
-      <section class="card">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px;">
-          <h2 class="section-title" style="margin:0;">Bookings, Payments &amp; Attendees</h2>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            <input class="form-input" id="search-input" type="search" placeholder="Search Booking ID, Name, or Phone..." style="width:240px; padding:7px 12px; font-size:0.84rem;" />
-            <a href="/api/admin/export-csv" class="btn-outline" style="padding:7px 14px; font-size:0.82rem; text-decoration:none;">⬇ Export CSV</a>
-          </div>
-        </div>
-
-        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
-          <button class="nav-btn filter-btn active" data-status="ALL">All</button>
-          <button class="nav-btn filter-btn" data-status="CONFIRMED">Confirmed</button>
-          <button class="nav-btn filter-btn" data-status="PENDING">Pending</button>
-          <button class="nav-btn filter-btn" data-status="FAILED">Failed / Cancelled</button>
-          <button class="nav-btn filter-btn" data-status="REFUNDED">Refunded</button>
-        </div>
-
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr>
-                <th>Booking &amp; Ticket IDs</th>
-                <th>Attendee / Booker</th>
-                <th>Passes &amp; Amount</th>
-                <th>Payment Ref</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="bookings-tbody"></tbody>
-          </table>
         </div>
       </section>
     </main>
@@ -377,6 +482,16 @@
       const dashSection = document.getElementById('dashboard-section');
       const logoutBtn = document.getElementById('logout-btn');
 
+      // 11-Section Tab Switcher
+      document.getElementById('admin-tabs').addEventListener('click', (e) => {
+        const btn = e.target.closest('.tab-pill');
+        if (!btn) return;
+        document.querySelectorAll('.tab-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const targetId = btn.dataset.sec;
+        document.querySelectorAll('.admin-sec').forEach((s) => s.classList.toggle('hidden', s.id !== targetId));
+      });
+
       async function loadDashboard() {
         const res = await fetch(`/api/admin/dashboard?status=${encodeURIComponent(currentFilter)}&search=${encodeURIComponent(currentSearch)}`);
         const enableBioBtn = document.getElementById('enable-bio-btn');
@@ -393,12 +508,18 @@
         logoutBtn.classList.remove('hidden');
         if (enableBioBtn) enableBioBtn.classList.remove('hidden');
 
+        // 7 Live Counters
         document.getElementById('st-total').textContent = data.stats.totalBookings || 0;
-        document.getElementById('st-approved').textContent = data.stats.approvedCount || 0;
         document.getElementById('st-pending').textContent = data.stats.pendingCount || 0;
-        document.getElementById('st-failed').textContent = data.stats.failedCount || 0;
+        document.getElementById('st-approved').textContent = data.stats.approvedCount || 0;
+        document.getElementById('st-rejected').textContent = data.stats.rejectedCount || 0;
+        document.getElementById('st-tickets').textContent = data.stats.ticketsGeneratedCount || 0;
+        document.getElementById('st-wa').textContent = data.stats.whatsappSentCount || 0;
         document.getElementById('st-revenue').textContent = `₹${Number(data.stats.verifiedRevenue || 0).toLocaleString('en-IN')}`;
-        document.getElementById('st-guests').textContent = data.stats.confirmedGuests || 0;
+
+        document.getElementById('tab-cnt-pending').textContent = data.stats.pendingCount || 0;
+        document.getElementById('tab-cnt-approved').textContent = data.stats.approvedCount || 0;
+        document.getElementById('tab-cnt-rejected').textContent = data.stats.rejectedCount || 0;
 
         document.getElementById('set-upi').value = data.settings.ownerUpiId || '';
         document.getElementById('set-name').value = data.settings.ownerName || '';
@@ -406,93 +527,49 @@
         document.getElementById('set-ifsc').value = data.settings.bankIfsc || 'CNRB0011900';
         document.getElementById('set-wa').value = data.settings.ownerWhatsapp || '';
 
-        const ppBadge = document.getElementById('pp-env-badge');
-        ppBadge.textContent = 'UPI + WHATSAPP ACTIVE';
-
         if (data.eventConfig) {
           document.getElementById('ev-name').value = data.eventConfig.eventName || '';
           document.getElementById('ev-venue').value = data.eventConfig.venue || '';
           document.getElementById('ev-date').value = data.eventConfig.dateLabel || '';
         }
+
+        const allBookings = data.bookings || [];
         renderInventory(data.tiers || []);
-        renderScreenshotQueue(data.bookings || []);
-        renderApprovedGuests(data.bookings || []);
-        renderBookings(data.bookings || []);
+        renderPendingApprovals(allBookings);
+        renderApprovedBookings(allBookings);
+        renderRejectedBookings(allBookings);
+        renderBookings(allBookings);
+        renderGeneratedTickets(allBookings);
+        renderWhatsappLogs(data.whatsappLogs || []);
+        renderApprovers(data.approvers || []);
+        renderPaymentRecords(allBookings);
+        renderCustomers(allBookings);
         loadCoupons();
       }
 
-      function renderApprovedGuests(bookings) {
-        const listEl = document.getElementById('approved-guests-list');
-        const countEl = document.getElementById('approved-list-count');
-        const approved = bookings.filter(
-          (b) => b.status === 'APPROVED' || b.status === 'CONFIRMED'
-        );
-        countEl.textContent = `${approved.length} Approved`;
-
-        if (approved.length === 0) {
-          listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:14px;font-size:0.86rem;">No approved guests yet.</div>';
-          return;
-        }
-
-        listEl.innerHTML = approved.map((b) => {
-          const itemsStr = b.items.map((i) => `${i.name} × ${i.qty}`).join(', ');
-          const ticketIdsStr = (b.tickets || []).length
-            ? b.tickets.map((t) => `${t.ticketId}${t.checkedIn ? ' ✓' : ''}`).join(', ')
-            : 'Pending ID';
-          const ssUrl = `/api/admin/bookings/${encodeURIComponent(b.id)}/screenshot`;
-          const ssJpgUrl = `${ssUrl}?download=jpg`;
-          const modeBadge = b.payment_mode === 'OWNER_DIRECT'
-            ? '<span style="padding:2px 8px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:0.7rem;font-weight:700;">Owner Direct Issue</span>'
-            : '<span style="padding:2px 8px;border-radius:999px;background:#ecfdf5;color:#047857;font-size:0.7rem;font-weight:700;">UPI Verified</span>';
-          return `
-            <div style="display:grid; grid-template-columns: auto 1fr auto; gap:14px; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px;">
-              <div>
-                ${
-                  b.hasScreenshot
-                    ? `<a href="${ssUrl}" target="_blank" title="View Full Image"><img src="${ssUrl}" alt="Payment Proof ${b.id}" style="width:64px; height:64px; object-fit:cover; border-radius:8px; border:1px solid #cbd5e1;" /></a>`
-                    : `<div style="width:64px; height:64px; border-radius:8px; background:#e2e8f0; display:grid; place-items:center; font-size:0.68rem; color:#64748b; text-align:center;">Direct<br/>Issue</div>`
-                }
-              </div>
-              <div style="display:grid; gap:3px; font-size:0.86rem; color:#0f172a;">
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong>${b.booker_name}</strong> • <span style="color:#334155;">+91 ${b.booker_phone}</span> • <strong style="color:#059669;">₹${Number(b.total_amount).toLocaleString('en-IN')}</strong> ${modeBadge}</div>
-                <div style="font-size:0.8rem; color:#475569;">Booking ID: <strong>${b.id}</strong> • Passes: <strong>${itemsStr}</strong> (${b.total_guests} guests)</div>
-                <div style="font-size:0.78rem; color:#1e1b4b;"><strong>Ticket ID(s):</strong> ${ticketIdsStr}</div>
-              </div>
-              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                <a href="${b.ticketUrl}" target="_blank" class="btn-outline" style="padding:6px 10px; font-size:0.75rem;">🎟️ View E-Ticket</a>
-                ${b.hasScreenshot ? `<a href="${ssJpgUrl}" class="btn-outline" style="padding:6px 10px; font-size:0.75rem;">⬇ SS .JPG</a>` : ''}
-                ${b.whatsappUrl ? `<a href="${b.whatsappUrl}" target="_blank" class="btn-gold" style="width:auto; padding:7px 12px; font-size:0.76rem; text-decoration:none; background:#059669;">📲 Send E-Ticket WA</a>` : ''}
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      function renderScreenshotQueue(bookings) {
+      function renderPendingApprovals(bookings) {
         const listEl = document.getElementById('ss-approval-list');
         const countEl = document.getElementById('ss-queue-count');
-        const pendingWithSs = bookings.filter(
-          (b) => b.status === 'PENDING_VERIFICATION' && b.hasScreenshot
-        );
-        countEl.textContent = `${pendingWithSs.length} Pending`;
+        const pending = bookings.filter((b) => b.status === 'PENDING_VERIFICATION');
+        countEl.textContent = `${pending.length} Pending`;
 
-        if (pendingWithSs.length === 0) {
-          listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:14px;font-size:0.86rem;">No pending screenshot approvals right now.</div>';
+        if (pending.length === 0) {
+          listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:16px;font-size:0.86rem;">No pending approval requests right now.</div>';
           return;
         }
 
-        listEl.innerHTML = pendingWithSs.map((b) => {
+        listEl.innerHTML = pending.map((b) => {
           const itemsStr = b.items.map((i) => `${i.name} × ${i.qty}`).join(', ');
           return `
             <div style="display:grid; grid-template-columns: 1fr auto; gap:12px; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px;">
               <div style="display:grid; gap:3px; font-size:0.86rem; color:#0f172a;">
-                <div><strong>${b.id}</strong> • <strong>${b.booker_name}</strong> (+91 ${b.booker_phone})</div>
+                <div><strong>#${b.id}</strong> • <strong>${b.booker_name}</strong> (+91 ${b.booker_phone})</div>
                 <div>Passes: <strong>${itemsStr}</strong> (${b.total_guests} guests) • Amount: <strong style="color:#059669;">₹${Number(b.total_amount).toLocaleString('en-IN')}</strong></div>
-                <div style="font-size:0.75rem; color:#64748b;">Email: ${b.booker_email} • Submitted: ${new Date(b.payment_submitted_at || b.created_at).toLocaleString()}</div>
+                <div style="font-size:0.75rem; color:#64748b;">Submitted: ${new Date(b.payment_submitted_at || b.created_at).toLocaleString()}</div>
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                <button type="button" class="btn-outline ss-q-view" data-id="${b.id}" style="padding:7px 12px; font-size:0.78rem;">👁 View SS (.jpg)</button>
-                <button type="button" class="btn-gold ss-q-approve" data-id="${b.id}" style="width:auto; padding:8px 14px; font-size:0.8rem;">✅ Approve &amp; Send Ticket WA</button>
+                ${b.hasScreenshot ? `<button type="button" class="btn-outline ss-q-view" data-id="${b.id}" style="padding:7px 12px; font-size:0.78rem;">👁 View SS (.jpg)</button>` : ''}
+                <button type="button" class="btn-gold ss-q-approve" data-id="${b.id}" style="width:auto; padding:8px 14px; font-size:0.8rem;">✅ Approve &amp; Send Ticket</button>
                 <button type="button" class="btn-outline ss-q-reject" data-id="${b.id}" style="padding:7px 11px; font-size:0.78rem; border-color:#dc2626; color:#dc2626;">✕ Reject</button>
               </div>
             </div>
@@ -506,7 +583,6 @@
             document.getElementById('screenshot-modal').classList.remove('hidden');
           });
         });
-
         listEl.querySelectorAll('.ss-q-approve').forEach((btn) => {
           btn.addEventListener('click', async () => {
             btn.disabled = true;
@@ -514,11 +590,10 @@
             const res = await fetch(`/api/admin/bookings/${encodeURIComponent(btn.dataset.id)}/approve`, { method: 'POST' });
             const out = await res.json();
             if (!res.ok) alert(out.error || 'Approval failed');
-            else if (out.whatsappUrl) window.open(out.whatsappUrl, '_blank');
+            else if (out.whatsappUrl && !out.whatsappCloudResult?.sent) window.open(out.whatsappUrl, '_blank');
             loadDashboard();
           });
         });
-
         listEl.querySelectorAll('.ss-q-reject').forEach((btn) => {
           btn.addEventListener('click', async () => {
             const reason = prompt('Reason for rejection:', 'Invalid payment screenshot');
@@ -533,6 +608,221 @@
             loadDashboard();
           });
         });
+      }
+
+      function renderApprovedBookings(bookings) {
+        const listEl = document.getElementById('approved-guests-list');
+        const countEl = document.getElementById('approved-list-count');
+        const approved = bookings.filter((b) => b.status === 'APPROVED' || b.status === 'CONFIRMED');
+        countEl.textContent = `${approved.length} Approved`;
+
+        if (approved.length === 0) {
+          listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:14px;font-size:0.86rem;">No approved bookings yet.</div>';
+          return;
+        }
+
+        listEl.innerHTML = approved.map((b) => {
+          const itemsStr = b.items.map((i) => `${i.name} × ${i.qty}`).join(', ');
+          const ticketIdsStr = (b.tickets || []).length ? b.tickets.map((t) => `${t.ticketId}${t.checkedIn ? ' ✓' : ''}`).join(', ') : b.id;
+          const ssUrl = `/api/admin/bookings/${encodeURIComponent(b.id)}/screenshot`;
+          const ssJpgUrl = `${ssUrl}?download=jpg`;
+          return `
+            <div style="display:grid; grid-template-columns: auto 1fr auto; gap:14px; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px;">
+              <div>
+                ${b.hasScreenshot
+                  ? `<a href="${ssUrl}" target="_blank"><img src="${ssUrl}" alt="Proof ${b.id}" style="width:60px;height:60px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;" /></a>`
+                  : `<div style="width:60px;height:60px;border-radius:8px;background:#e2e8f0;display:grid;place-items:center;font-size:0.68rem;color:#64748b;text-align:center;">Direct</div>`}
+              </div>
+              <div style="display:grid; gap:3px; font-size:0.85rem; color:#0f172a;">
+                <div><strong>${b.booker_name}</strong> • +91 ${b.booker_phone} • <strong style="color:#059669;">₹${Number(b.total_amount).toLocaleString('en-IN')}</strong></div>
+                <div style="font-size:0.78rem; color:#475569;">Booking: <strong>#${b.id}</strong> • Passes: ${itemsStr} (${b.total_guests} guests)</div>
+                <div style="font-size:0.76rem; color:#1e1b4b;"><strong>Ticket IDs:</strong> ${ticketIdsStr}</div>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <a href="${b.ticketUrl}" target="_blank" class="btn-outline" style="padding:6px 10px; font-size:0.75rem;">🎟️ E-Ticket</a>
+                ${b.hasScreenshot ? `<a href="${ssJpgUrl}" class="btn-outline" style="padding:6px 10px; font-size:0.75rem;">⬇ SS .JPG</a>` : ''}
+                ${b.whatsappUrl ? `<a href="${b.whatsappUrl}" target="_blank" class="btn-gold" style="width:auto;padding:7px 12px;font-size:0.75rem;text-decoration:none;background:#059669;">📲 Send WA</a>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderRejectedBookings(bookings) {
+        const el = document.getElementById('rejected-list');
+        const rejected = bookings.filter((b) => b.status === 'REJECTED');
+        if (rejected.length === 0) {
+          el.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:14px;font-size:0.86rem;">No rejected bookings.</div>';
+          return;
+        }
+        el.innerHTML = rejected.map((b) => `
+          <div style="padding:12px 14px; border-radius:12px; background:#fef2f2; border:1px solid #fecaca; font-size:0.85rem;">
+            <div><strong>#${b.id}</strong> • ${b.booker_name} (+91 ${b.booker_phone}) • ₹${Number(b.total_amount).toLocaleString('en-IN')}</div>
+            <div style="color:#b91c1c; font-size:0.8rem; margin-top:3px;">Reason: ${b.rejection_reason || 'Rejected by owner'}</div>
+          </div>
+        `).join('');
+      }
+
+      function renderBookings(bookings) {
+        const tbody = document.getElementById('bookings-tbody');
+        if (bookings.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px;">No bookings found.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = bookings.map((b) => {
+          const itemsStr = b.items.map((i) => `${i.name} × ${i.qty}`).join(', ');
+          const payRef = b.utr_number || (b.hasScreenshot ? 'Screenshot Attached' : 'Awaiting proof');
+          let actions = '';
+          if (b.status === 'PENDING_VERIFICATION') {
+            actions = `<div style="display:flex;gap:6px;"><button type="button" class="btn-gold approve-btn" data-id="${b.id}" style="width:auto;padding:5px 10px;font-size:0.74rem;">Approve</button><button type="button" class="btn-outline reject-btn" data-id="${b.id}" style="padding:5px 10px;font-size:0.74rem;border-color:#dc2626;color:#dc2626;">Reject</button></div>`;
+          } else if (b.status === 'APPROVED' || b.status === 'CONFIRMED') {
+            actions = `<div style="display:flex;gap:6px;"><a href="${b.ticketUrl}" target="_blank" class="btn-outline" style="padding:5px 9px;font-size:0.74rem;">Ticket</a><button type="button" class="btn-outline refund-btn" data-id="${b.id}" style="padding:5px 9px;font-size:0.74rem;">Cancel</button></div>`;
+          } else {
+            actions = `<span style="font-size:0.75rem;color:var(--text-muted);">${b.rejection_reason || '—'}</span>`;
+          }
+          return `
+            <tr>
+              <td><strong>#${b.id}</strong><div style="font-size:0.72rem;color:#64748b;">${new Date(b.created_at).toLocaleString()}</div></td>
+              <td><strong>${b.booker_name}</strong><div style="font-size:0.76rem;color:#64748b;">+91 ${b.booker_phone}</div></td>
+              <td>${itemsStr}<div style="font-weight:700;color:#059669;">₹${Number(b.total_amount).toLocaleString('en-IN')}</div></td>
+              <td>${payRef}${b.hasScreenshot ? `<br/><button type="button" class="btn-outline view-ss-btn" data-id="${b.id}" style="padding:3px 8px;font-size:0.72rem;margin-top:4px;">View SS</button>` : ''}</td>
+              <td><span class="status-pill status-${b.status}">${b.status.replace(/_/g, ' ')}</span></td>
+              <td>${actions}</td>
+            </tr>
+          `;
+        }).join('');
+
+        tbody.querySelectorAll('.view-ss-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.getElementById('modal-title').textContent = `Payment Screenshot • ${btn.dataset.id}`;
+            document.getElementById('modal-img').src = `/api/admin/bookings/${encodeURIComponent(btn.dataset.id)}/screenshot?t=${Date.now()}`;
+            document.getElementById('screenshot-modal').classList.remove('hidden');
+          });
+        });
+        tbody.querySelectorAll('.approve-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            const res = await fetch(`/api/admin/bookings/${encodeURIComponent(btn.dataset.id)}/approve`, { method: 'POST' });
+            const out = await res.json();
+            if (!res.ok) alert(out.error || 'Approval failed');
+            loadDashboard();
+          });
+        });
+        tbody.querySelectorAll('.reject-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const reason = prompt('Reason for rejection:', 'Payment not received');
+            if (reason === null) return;
+            await fetch(`/api/admin/bookings/${encodeURIComponent(btn.dataset.id)}/reject`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }),
+            });
+            loadDashboard();
+          });
+        });
+        tbody.querySelectorAll('.refund-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const reason = prompt(`Cancel booking ${btn.dataset.id}?`, 'Cancelled by owner');
+            if (reason === null) return;
+            await fetch(`/api/admin/bookings/${encodeURIComponent(btn.dataset.id)}/refund`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }),
+            });
+            loadDashboard();
+          });
+        });
+      }
+
+      function renderGeneratedTickets(bookings) {
+        const tbody = document.getElementById('generated-tickets-tbody');
+        const rows = [];
+        for (const b of bookings) {
+          if (b.status !== 'APPROVED' && b.status !== 'CONFIRMED') continue;
+          const tkts = Array.isArray(b.tickets) && b.tickets.length ? b.tickets : [{ ticketId: b.id, attendeeName: b.booker_name, tierName: 'Pass', checkedIn: b.checkedIn }];
+          for (const t of tkts) {
+            rows.push(`
+              <tr>
+                <td><strong>${t.ticketId}</strong></td>
+                <td>#${b.id}</td>
+                <td>${t.attendeeName || b.booker_name}</td>
+                <td>${t.tierName || 'Pass'}</td>
+                <td><span class="status-pill ${t.checkedIn ? 'status-APPROVED' : 'status-PENDING_VERIFICATION'}">${t.checkedIn ? 'CHECKED IN' : 'ISSUED'}</span></td>
+                <td><a href="/api/bookings/${encodeURIComponent(b.id)}/pdf?phone=${encodeURIComponent(b.booker_phone)}" class="btn-outline" style="padding:4px 10px;font-size:0.74rem;">⬇ PDF</a></td>
+              </tr>
+            `);
+          }
+        }
+        tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="6" style="text-align:center;color:#64748b;padding:18px;">No tickets generated yet.</td></tr>';
+      }
+
+      function renderWhatsappLogs(logs) {
+        const tbody = document.getElementById('wa-logs-tbody');
+        if (!logs.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b;padding:18px;">No WhatsApp notifications logged yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = logs.map((l) => `
+          <tr>
+            <td>${new Date(l.created_at).toLocaleString()}</td>
+            <td>${l.booking_id ? `#${l.booking_id}` : '—'}</td>
+            <td>+${l.recipient_phone}</td>
+            <td>${l.recipient_type}</td>
+            <td>${l.message_type}</td>
+            <td><span class="status-pill ${l.status === 'SENT' ? 'status-APPROVED' : l.status === 'FAILED' ? 'status-REJECTED' : 'status-PENDING_VERIFICATION'}">${l.status}</span></td>
+          </tr>
+        `).join('');
+      }
+
+      function renderApprovers(approvers) {
+        const tbody = document.getElementById('approvers-tbody');
+        tbody.innerHTML = approvers.map((a) => `
+          <tr>
+            <td><strong>${a.name}</strong></td>
+            <td>+${a.phone}</td>
+            <td>${a.role || 'Approver'}</td>
+            <td><span class="status-pill status-APPROVED">ACTIVE</span></td>
+            <td><button type="button" class="btn-outline rem-ap-btn" data-phone="${a.phone}" style="padding:4px 10px;font-size:0.74rem;border-color:#dc2626;color:#dc2626;">Remove</button></td>
+          </tr>
+        `).join('');
+        tbody.querySelectorAll('.rem-ap-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            await fetch(`/api/admin/approvers/${encodeURIComponent(btn.dataset.phone)}`, { method: 'DELETE' });
+            loadDashboard();
+          });
+        });
+      }
+
+      function renderPaymentRecords(bookings) {
+        const tbody = document.getElementById('payments-tbody');
+        tbody.innerHTML = bookings.map((b) => `
+          <tr>
+            <td>#${b.id}</td>
+            <td>${b.booker_name} (+91 ${b.booker_phone})</td>
+            <td>${b.payment_mode || 'UPI'}</td>
+            <td>${b.utr_number || 'Screenshot'}</td>
+            <td><strong>₹${Number(b.total_amount).toLocaleString('en-IN')}</strong></td>
+            <td><span class="status-pill status-${b.status}">${b.status}</span></td>
+            <td>${b.hasScreenshot ? `<a href="/api/admin/bookings/${encodeURIComponent(b.id)}/screenshot?download=jpg" class="btn-outline" style="padding:4px 10px;font-size:0.74rem;">⬇ .JPG</a>` : '—'}</td>
+          </tr>
+        `).join('');
+      }
+
+      function renderCustomers(bookings) {
+        const map = new Map();
+        for (const b of bookings) {
+          const k = b.booker_phone;
+          const prev = map.get(k) || { name: b.booker_name, phone: k, email: b.booker_email, count: 0, total: 0 };
+          prev.count += 1;
+          if (b.status === 'APPROVED' || b.status === 'CONFIRMED') prev.total += Number(b.total_amount || 0);
+          map.set(k, prev);
+        }
+        const tbody = document.getElementById('customers-tbody');
+        tbody.innerHTML = Array.from(map.values()).map((c) => `
+          <tr>
+            <td><strong>${c.name}</strong></td>
+            <td>+91 ${c.phone}</td>
+            <td>${c.email || '—'}</td>
+            <td>${c.count}</td>
+            <td><strong>₹${c.total.toLocaleString('en-IN')}</strong></td>
+          </tr>
+        `).join('');
       }
 
       function renderInventory(tiers) {
@@ -559,20 +849,17 @@
         const tbody = document.getElementById('coupons-tbody');
         tbody.innerHTML = (data.coupons || []).map((c) => `
           <tr>
-            <td><strong style="color:var(--gold);">${c.code}</strong></td>
+            <td><strong>${c.code}</strong></td>
             <td><strong>${c.discountPercent}% OFF</strong></td>
             <td>${c.usedCount || 0}${c.maxUses ? ' / ' + c.maxUses : ''}</td>
-            <td style="color:var(--text-muted);">${c.note || '—'}</td>
+            <td>${c.note || '—'}</td>
             <td><span class="status-pill ${c.active ? 'status-APPROVED' : 'status-REJECTED'}">${c.active ? 'ACTIVE' : 'DISABLED'}</span></td>
             <td>
-              <div style="display:flex;gap:6px;">
-                <button type="button" class="btn-outline toggle-cp-btn" data-code="${c.code}" style="padding:4px 10px;font-size:0.75rem;">${c.active ? 'Disable' : 'Enable'}</button>
-                <button type="button" class="btn-outline del-cp-btn" data-code="${c.code}" style="padding:4px 10px;font-size:0.75rem;border-color:#ef4444;color:#fca5a5;">Delete</button>
-              </div>
+              <button type="button" class="btn-outline toggle-cp-btn" data-code="${c.code}" style="padding:4px 10px;font-size:0.74rem;">${c.active ? 'Disable' : 'Enable'}</button>
+              <button type="button" class="btn-outline del-cp-btn" data-code="${c.code}" style="padding:4px 10px;font-size:0.74rem;border-color:#dc2626;color:#dc2626;">Delete</button>
             </td>
           </tr>
         `).join('');
-
         tbody.querySelectorAll('.toggle-cp-btn').forEach((btn) => {
           btn.addEventListener('click', async () => {
             await fetch(`/api/admin/coupons/${encodeURIComponent(btn.dataset.code)}/toggle`, { method: 'POST' });
@@ -588,105 +875,25 @@
         });
       }
 
-      function renderBookings(bookings) {
-        const tbody = document.getElementById('bookings-tbody');
-        if (bookings.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">No bookings found.</td></tr>';
-          return;
-        }
-        tbody.innerHTML = bookings.map((b) => {
-          const itemsStr = b.items.map((i) => `${i.name} × ${i.qty}`).join(', ');
-          const ticketIdsHtml = (b.tickets || []).length
-            ? `<div style="font-size:0.72rem;color:#fde68a;margin-top:4px;">${b.tickets.map((t) => `${t.ticketId}${t.checkedIn ? ' ✓' : ''}`).join('<br/>')}</div>`
-            : '';
-          const payRef = b.phonepe_transaction_id || b.utr_number || b.merchant_order_id || '';
-          const proofCell = b.hasScreenshot || payRef
-            ? `<div><strong>${payRef || 'Screenshot Uploaded'}</strong></div>
-               <div style="font-size:0.72rem;color:var(--text-muted);">${b.payment_mode || 'UPI'}</div>
-               ${b.hasScreenshot ? `<button type="button" class="btn-outline view-ss-btn" data-id="${b.id}" style="padding:4px 10px;font-size:0.75rem;margin-top:4px;">View Screenshot</button>` : ''}`
-            : '<span style="color:var(--text-muted);">Awaiting payment</span>';
-
-          let actions = '';
-          if (b.status === 'PENDING_VERIFICATION') {
-            actions = `<div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn-gold approve-btn" data-id="${b.id}" style="width:auto;padding:6px 12px;font-size:0.78rem;">Verify &amp; Issue Ticket</button>
-              <button type="button" class="btn-outline reject-btn" data-id="${b.id}" style="padding:6px 10px;font-size:0.78rem;border-color:#ef4444;color:#fca5a5;">Reject</button>
-            </div>`;
-          } else if (b.status === 'CONFIRMED' || b.status === 'APPROVED') {
-            actions = `<div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <a href="${b.ticketUrl}" target="_blank" class="btn-outline" style="padding:5px 10px;font-size:0.75rem;">E-Ticket</a>
-              ${b.whatsappUrl ? `<a href="${b.whatsappUrl}" target="_blank" class="btn-gold" style="width:auto;padding:5px 10px;font-size:0.75rem;text-decoration:none;">📲 WA</a>` : ''}
-              <button type="button" class="btn-outline refund-btn" data-id="${b.id}" style="padding:5px 10px;font-size:0.75rem;border-color:#f59e0b;color:#fcd34d;">Refund/Cancel</button>
-            </div>`;
-          } else {
-            actions = `<span style="font-size:0.75rem;color:var(--text-muted);">${b.rejection_reason || '—'}</span>`;
-          }
-
-          return `
-            <tr>
-              <td><strong style="color:var(--gold);">${b.id}</strong><div style="font-size:0.72rem;color:var(--text-muted);">${new Date(b.created_at).toLocaleString()}</div>${ticketIdsHtml}</td>
-              <td><strong>${b.booker_name}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${b.booker_phone}<br/>${b.booker_email}${b.guest_names ? `<br/>Guests: ${b.guest_names}` : ''}</div></td>
-              <td><div>${itemsStr}</div><strong style="color:var(--gold);">₹${Number(b.total_amount).toLocaleString('en-IN')}</strong> (${b.total_guests} guests)</td>
-              <td>${proofCell}</td>
-              <td><span class="status-pill status-${b.status}">${b.status.replace(/_/g, ' ')}</span></td>
-              <td>${actions}</td>
-            </tr>
-          `;
-        }).join('');
-
-        tbody.querySelectorAll('.view-ss-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            document.getElementById('modal-title').textContent = `Payment Screenshot • ${btn.dataset.id}`;
-            document.getElementById('modal-img').src = `/api/admin/bookings/${encodeURIComponent(btn.dataset.id)}/screenshot?t=${Date.now()}`;
-            document.getElementById('screenshot-modal').classList.remove('hidden');
-          });
+      // Approver Add
+      document.getElementById('approver-add-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const res = await fetch('/api/admin/approvers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: document.getElementById('ap-name').value.trim(),
+            phone: document.getElementById('ap-phone').value.trim(),
+            role: document.getElementById('ap-role').value.trim(),
+          }),
         });
+        const out = await res.json();
+        if (!res.ok) return alert(out.error || 'Could not add approver');
+        e.target.reset();
+        loadDashboard();
+      });
 
-        tbody.querySelectorAll('.approve-btn').forEach((btn) => {
-          btn.addEventListener('click', async () => {
-            btn.disabled = true;
-            btn.textContent = 'Issuing Ticket...';
-            const res = await fetch(`/api/admin/bookings/${encodeURIComponent(btn.dataset.id)}/approve`, { method: 'POST' });
-            const out = await res.json();
-            if (!res.ok) alert(out.error || 'Approval failed');
-            else if (out.whatsappUrl) window.open(out.whatsappUrl, '_blank');
-            loadDashboard();
-          });
-        });
-
-        tbody.querySelectorAll('.reject-btn').forEach((btn) => {
-          btn.addEventListener('click', async () => {
-            const reason = prompt('Reason for rejection:', 'UPI amount not received / UTR mismatch');
-            if (reason === null) return;
-            const res = await fetch(`/api/admin/bookings/${encodeURIComponent(btn.dataset.id)}/reject`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ reason }),
-            });
-            const out = await res.json();
-            if (!res.ok) alert(out.error || 'Rejection failed');
-            loadDashboard();
-          });
-        });
-
-        tbody.querySelectorAll('.refund-btn').forEach((btn) => {
-          btn.addEventListener('click', async () => {
-            const reason = prompt(`Refund / Cancel booking ${btn.dataset.id}? Enter reason:`, 'Requested by customer');
-            if (reason === null) return;
-            btn.disabled = true;
-            const res = await fetch(`/api/admin/bookings/${encodeURIComponent(btn.dataset.id)}/refund`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ reason }),
-            });
-            const out = await res.json();
-            if (!res.ok) alert(out.error || 'Refund failed');
-            else alert(`Booking ${out.bookingId} updated to ${out.status}.`);
-            loadDashboard();
-          });
-        });
-      }
-
+      // Gate QR Verification
       async function verifyGateInput(raw) {
         let bookingId = raw;
         let ticketId = '';
@@ -700,28 +907,26 @@
           } catch {}
         } else if (raw.toUpperCase().startsWith('TKT-')) {
           ticketId = raw.toUpperCase();
+          bookingId = '';
         }
         const res = await fetch('/api/admin/verify-ticket', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ bookingId, ticketId, signature, markCheckedIn: true }),
+          body: JSON.stringify({ bookingId, ticketId, signature }),
         });
-        const data = await res.json();
-        const outEl = document.getElementById('gate-result');
-        if (res.ok && data.valid) {
-          outEl.style.color = '#86efac';
-          outEl.innerHTML = `✓ <strong>CHECKED IN</strong><br/>Attendee: <strong>${data.attendeeName}</strong> • Status: ${data.ticketStatus}<br/>ID: ${data.ticketId} (${data.totalGuests} guest(s)) • Time: ${new Date(data.checkedInAt).toLocaleTimeString()}`;
-          loadDashboard();
+        const out = await res.json();
+        const box = document.getElementById('gate-result');
+        if (!res.ok) {
+          box.style.color = '#dc2626';
+          box.textContent = `❌ ${out.error || 'Invalid ticket'}`;
         } else {
-          outEl.style.color = '#fca5a5';
-          outEl.innerHTML = `✗ <strong>${data.alreadyCheckedIn ? 'DUPLICATE CHECK-IN BLOCKED' : 'INVALID TICKET'}</strong><br/>${data.error || 'Invalid ticket'}`;
+          box.style.color = '#059669';
+          box.textContent = `✅ ${out.message} — ${out.booking.bookerName} (${out.booking.totalGuests} guests)`;
+          loadDashboard();
         }
       }
 
       document.getElementById('start-cam-btn').addEventListener('click', async () => {
-        if (typeof Html5Qrcode === 'undefined') {
-          return alert('Camera QR library failed to load. You can still type or paste QR JSON below.');
-        }
         const readerEl = document.getElementById('qr-reader');
         readerEl.classList.remove('hidden');
         document.getElementById('stop-cam-btn').classList.remove('hidden');
@@ -733,26 +938,43 @@
             async (decodedText) => {
               document.getElementById('gate-input').value = decodedText;
               await verifyGateInput(decodedText);
-              await html5QrScanner.stop().catch(() => {});
+              await html5QrScanner.stop();
               readerEl.classList.add('hidden');
               document.getElementById('stop-cam-btn').classList.add('hidden');
             }
           );
         } catch (err) {
-          alert('Camera access failed: ' + err);
-          readerEl.classList.add('hidden');
-          document.getElementById('stop-cam-btn').classList.add('hidden');
+          alert('Camera could not start: ' + err);
         }
       });
 
       document.getElementById('stop-cam-btn').addEventListener('click', async () => {
-        if (html5QrScanner) await html5QrScanner.stop().catch(() => {});
+        if (html5QrScanner) { try { await html5QrScanner.stop(); } catch {} }
         document.getElementById('qr-reader').classList.add('hidden');
         document.getElementById('stop-cam-btn').classList.add('hidden');
       });
 
+      document.getElementById('gate-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await verifyGateInput(document.getElementById('gate-input').value.trim());
+      });
+
       document.getElementById('close-modal-btn').addEventListener('click', () => {
         document.getElementById('screenshot-modal').classList.add('hidden');
+      });
+
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentFilter = btn.dataset.status;
+          loadDashboard();
+        });
+      });
+
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        currentSearch = e.target.value;
+        loadDashboard();
       });
 
       document.getElementById('login-form').addEventListener('submit', async (e) => {
@@ -769,7 +991,7 @@
         });
         const data = await res.json();
         if (!res.ok) {
-          errEl.textContent = data.error || 'Login failed';
+          errEl.textContent = data.error || 'Login failed.';
           errEl.classList.remove('hidden');
           return;
         }
@@ -779,24 +1001,6 @@
       logoutBtn.addEventListener('click', async () => {
         await fetch('/api/admin/logout', { method: 'POST' });
         loadDashboard();
-      });
-
-      document.querySelectorAll('.filter-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
-          btn.classList.add('active');
-          currentFilter = btn.dataset.status;
-          loadDashboard();
-        });
-      });
-
-      let searchTimer = null;
-      document.getElementById('search-input').addEventListener('input', (e) => {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => {
-          currentSearch = e.target.value.trim();
-          loadDashboard();
-        }, 250);
       });
 
       document.getElementById('settings-form').addEventListener('submit', async (e) => {
@@ -814,41 +1018,37 @@
           }),
         });
         const data = await res.json();
-        msgEl.style.color = res.ok ? '#86efac' : '#fca5a5';
-        msgEl.textContent = res.ok ? 'Payment & Bank settings updated!' : (data.error || 'Failed to update');
+        msgEl.style.color = res.ok ? '#059669' : '#dc2626';
+        msgEl.textContent = res.ok ? 'Settings saved!' : (data.error || 'Failed to save');
       });
 
       document.getElementById('event-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const msgEl = document.getElementById('ev-msg');
-        const tiers = [];
+        const tiersPayload = {};
         document.querySelectorAll('#inventory-tbody tr').forEach((tr) => {
-          tiers.push({
-            id: tr.dataset.tierId,
+          tiersPayload[tr.dataset.tierId] = {
             price: Number(tr.querySelector('.inv-price').value),
             capacity: Number(tr.querySelector('.inv-cap').value),
             active: tr.querySelector('.inv-active').checked,
-          });
+          };
         });
         const res = await fetch('/api/admin/event', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            eventName: document.getElementById('ev-name').value.trim(),
-            venue: document.getElementById('ev-venue').value.trim(),
-            dateLabel: document.getElementById('ev-date').value.trim(),
-            tiers,
+            eventConfig: {
+              eventName: document.getElementById('ev-name').value.trim(),
+              venue: document.getElementById('ev-venue').value.trim(),
+              dateLabel: document.getElementById('ev-date').value.trim(),
+            },
+            tiers: tiersPayload,
           }),
         });
         const data = await res.json();
-        msgEl.style.color = res.ok ? '#86efac' : '#fca5a5';
+        msgEl.style.color = res.ok ? '#059669' : '#dc2626';
         msgEl.textContent = res.ok ? 'Event & inventory saved!' : (data.error || 'Failed to save');
         if (res.ok) loadDashboard();
-      });
-
-      document.getElementById('gate-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        await verifyGateInput(document.getElementById('gate-input').value.trim());
       });
 
       document.getElementById('coupon-create-form').addEventListener('submit', async (e) => {
@@ -879,7 +1079,7 @@
           if (qty > 0) items.push({ tierId: inp.dataset.tier, qty });
         });
         if (items.length === 0) {
-          resEl.style.color = '#fca5a5';
+          resEl.style.color = '#dc2626';
           resEl.textContent = 'Please set quantity > 0 for at least one pass tier.';
           return;
         }
@@ -901,19 +1101,19 @@
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || 'Direct issue failed');
-          resEl.style.color = '#86efac';
-          resEl.innerHTML = `✓ Issued <strong>${data.bookingId}</strong> (${data.totalGuests} guests) • <a href="${data.ticketUrl}" target="_blank" style="color:var(--gold);font-weight:700;">Open Soft-Copy</a> • <a href="${data.whatsappUrl}" target="_blank" style="color:#4ade80;font-weight:700;">📲 Send on WhatsApp</a>`;
-          if (data.whatsappUrl) window.open(data.whatsappUrl, '_blank');
+          resEl.style.color = '#059669';
+          resEl.innerHTML = `✓ Issued <strong>#${data.bookingId}</strong> (${data.totalGuests} guests) • <a href="${data.ticketUrl}" target="_blank" style="font-weight:700;">Open E-Ticket</a> • <a href="${data.whatsappUrl}" target="_blank" style="color:#059669;font-weight:700;">📲 Send WA</a>`;
           e.target.reset();
           loadDashboard();
         } catch (err) {
-          resEl.style.color = '#fca5a5';
+          resEl.style.color = '#dc2626';
           resEl.textContent = err.message;
         } finally {
           btn.disabled = false;
         }
       });
 
+      // WebAuthn Biometric Helpers
       function b64ToBuf(b64) {
         const bin = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
         const arr = new Uint8Array(bin.length);
@@ -928,9 +1128,7 @@
       }
 
       document.getElementById('enable-bio-btn').addEventListener('click', async () => {
-        if (!window.PublicKeyCredential) {
-          return alert('Fingerprint / Biometric authentication is not supported in this browser.');
-        }
+        if (!window.PublicKeyCredential) return alert('Fingerprint / Biometrics not supported in this browser.');
         try {
           const optRes = await fetch('/api/admin/webauthn/register-options', { method: 'POST' });
           const opt = await optRes.json();
@@ -948,37 +1146,28 @@
           const regRes = await fetch('/api/admin/webauthn/register', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              challengeToken: opt.challengeToken,
-              credentialId: bufToB64(cred.rawId)
-            })
+            body: JSON.stringify({ challengeToken: opt.challengeToken, credentialId: bufToB64(cred.rawId) })
           });
           const reg = await regRes.json();
           if (!regRes.ok) throw new Error(reg.error || 'Failed to save fingerprint');
           localStorage.setItem('malgudi_bio_enabled', '1');
-          alert('✅ Fingerprint / Biometric unlock enabled! Owners will now be prompted with biometrics whenever returning to the Owner Portal.');
+          alert('✅ Fingerprint / Biometric unlock enabled!');
         } catch (err) {
           alert(err.message || 'Could not register fingerprint.');
         }
       });
 
-      async function triggerBiometricLogin(silentIfNotRegistered = false) {
+      async function triggerBiometricLogin(silent = false) {
         const errEl = document.getElementById('login-error');
         errEl.classList.add('hidden');
         if (!window.PublicKeyCredential) {
-          if (!silentIfNotRegistered) {
-            errEl.textContent = 'Fingerprint / Biometrics not supported on this browser.';
-            errEl.classList.remove('hidden');
-          }
+          if (!silent) { errEl.textContent = 'Biometrics not supported.'; errEl.classList.remove('hidden'); }
           return;
         }
         try {
           const optRes = await fetch('/api/admin/webauthn/login-options', { method: 'POST' });
           const opt = await optRes.json();
-          if (!optRes.ok) {
-            if (silentIfNotRegistered) return;
-            throw new Error(opt.error || 'No fingerprint registered yet.');
-          }
+          if (!optRes.ok) { if (!silent) throw new Error(opt.error); return; }
           const cred = await navigator.credentials.get({
             publicKey: {
               challenge: b64ToBuf(opt.challenge),
@@ -1000,33 +1189,37 @@
           if (!verifyRes.ok) throw new Error(v.error || 'Fingerprint verification failed');
           loadDashboard();
         } catch (err) {
-          if (!silentIfNotRegistered) {
-            errEl.textContent = err.message || 'Biometric login failed';
-            errEl.classList.remove('hidden');
-          }
+          if (!silent) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
         }
       }
 
       document.getElementById('bio-login-btn').addEventListener('click', () => triggerBiometricLogin(false));
 
-      // High-Security Auto-Lock: if owner leaves/goes back and comes in again, lock session & prompt biometrics
       window.addEventListener('pagehide', () => {
-        if (!dashSection.classList.contains('hidden')) {
-          navigator.sendBeacon('/api/admin/logout');
-        }
+        if (!dashSection.classList.contains('hidden')) navigator.sendBeacon('/api/admin/logout');
       });
-
       window.addEventListener('pageshow', async (e) => {
         if (e.persisted) {
           await fetch('/api/admin/logout', { method: 'POST' });
           loginSection.classList.remove('hidden');
           dashSection.classList.add('hidden');
           logoutBtn.classList.add('hidden');
-          if (localStorage.getItem('malgudi_bio_enabled') === '1') {
-            triggerBiometricLogin(true);
-          }
+          if (localStorage.getItem('malgudi_bio_enabled') === '1') triggerBiometricLogin(true);
         }
       });
+
+      // Real-time SSE Sync: auto-refresh dashboard & counters when bookings/approvals change
+      try {
+        const es = new EventSource('/api/events/stream');
+        es.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (msg.type && msg.type !== 'connected' && !dashSection.classList.contains('hidden')) {
+              loadDashboard();
+            }
+          } catch {}
+        };
+      } catch {}
 
       (async () => {
         await loadDashboard();
