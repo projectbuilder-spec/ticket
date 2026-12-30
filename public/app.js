@@ -176,7 +176,7 @@
         <div class="summary-total"><span>Total Payable</span><span>₹0</span></div>
       `;
       btn.disabled = true;
-      btn.textContent = 'PAY NOW (₹0) →';
+      btn.textContent = 'Continue to Payment (₹0) →';
     } else {
       const discount = appliedCoupon ? Math.round((total * appliedCoupon.discountPercent) / 100) : 0;
       const finalTotal = Math.max(1, total - discount);
@@ -187,7 +187,7 @@
         <div class="summary-total"><span>Total Payable</span><span>₹${finalTotal.toLocaleString('en-IN')}</span></div>
       `;
       btn.disabled = false;
-      btn.textContent = `PAY NOW (₹${finalTotal.toLocaleString('en-IN')}) →`;
+      btn.textContent = `Continue to Payment (₹${finalTotal.toLocaleString('en-IN')}) →`;
     }
   }
 
@@ -220,8 +220,10 @@
     }
   });
 
-  // 15-minute payment countdown timer -> restarts to pass selection if expired
+  // 10-minute background payment countdown timer -> resets checkout if expired
   let paymentTimerInterval = null;
+  let upiCopied = false;
+
   function stopPaymentTimer() {
     if (paymentTimerInterval) {
       clearInterval(paymentTimerInterval);
@@ -230,31 +232,32 @@
   }
   function startPaymentTimer(expiresAtIso) {
     stopPaymentTimer();
-    const expiryMs = expiresAtIso ? new Date(expiresAtIso).getTime() : Date.now() + 15 * 60 * 1000;
+    const expiryMs = expiresAtIso ? new Date(expiresAtIso).getTime() : Date.now() + 10 * 60 * 1000;
     const tick = () => {
       const remainingMs = Math.max(0, expiryMs - Date.now());
       const mins = Math.floor(remainingMs / 60000);
       const secs = Math.floor((remainingMs % 60000) / 1000);
       const label = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
       const p1 = document.getElementById('pay-timer-pill');
-      if (p1) p1.textContent = `⏱️ Hurry up! ${label} left`;
+      if (p1) p1.textContent = `⏱️ ${label} left`;
 
       if (remainingMs <= 0) {
         stopPaymentTimer();
         currentPaymentSession = null;
-        document.getElementById('step-payment').classList.add('hidden');
-        document.getElementById('step-select').classList.remove('hidden');
+        upiCopied = false;
+        document.getElementById('inline-upi-box').classList.add('hidden');
+        document.getElementById('booking-form').classList.remove('hidden');
         const payBtn = document.getElementById('init-pay-btn');
         if (payBtn) payBtn.disabled = false;
         renderSummary();
-        showAlert('⏱️ 15-minute payment timer expired! Please re-check your passes and try again.');
+        showAlert('⏱️ 10-minute payment window expired! Please re-check your passes and try again.');
       }
     };
     tick();
     paymentTimerInterval = setInterval(tick, 1000);
   }
 
-  // Step 1 Submit (PAY NOW) -> Initialize booking, render UPI QR & UPI ID with assigned amount
+  // Checkout Submit -> Initialize booking inline (No QR, No separate payment page)
   document.getElementById('booking-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     clearAlert();
@@ -267,10 +270,9 @@
       return showAlert('Please select at least one ticket pass.');
     }
 
-    const totalTicketsCount = items.reduce((sum, i) => sum + i.qty, 0);
     const btn = document.getElementById('init-pay-btn');
     btn.disabled = true;
-    btn.textContent = 'Generating UPI QR & Checkout...';
+    btn.textContent = 'Preparing Checkout...';
 
     try {
       const payload = {
@@ -297,36 +299,85 @@
         bookerName: payload.bookerName,
         bookerEmail: payload.bookerEmail,
         bookerPhone: payload.bookerPhone,
-        totalTicketsCount,
       };
+      upiCopied = false;
 
       const amountFormatted = `₹${data.totalAmount.toLocaleString('en-IN')}`;
       document.getElementById('pay-booking-id').textContent = data.bookingId;
       document.getElementById('pay-amount-display').textContent = amountFormatted;
-      document.getElementById('upi-amount-text').textContent = amountFormatted;
       document.getElementById('confirm-paid-amt').textContent = data.totalAmount.toLocaleString('en-IN');
-
-      if (data.upi) {
-        document.getElementById('upi-qr-img').src = data.upi.qrDataUrl || '';
-        document.getElementById('upi-id-text').textContent = data.upi.upiId || 'mamathadhatri@ybl';
-        document.getElementById('upi-payee-name').textContent = data.upi.ownerName || 'Malgudi Events';
-        document.getElementById('upi-gpay-btn').href = data.upi.gpayUri || data.upi.upiUri || '#';
-        document.getElementById('upi-phonepe-btn').href = data.upi.phonepeUri || data.upi.upiUri || '#';
-        document.getElementById('upi-paytm-btn').href = data.upi.paytmUri || data.upi.upiUri || '#';
-        document.getElementById('upi-any-btn').href = data.upi.upiUri || '#';
+      if (data.upi && data.upi.upiId) {
+        document.getElementById('upi-id-text').textContent = data.upi.upiId;
       }
 
+      document.getElementById('copy-upi-btn').textContent = '📋 Copy UPI ID';
+      document.getElementById('upi-app-msg').classList.add('hidden');
       document.getElementById('payment-done-checkbox').checked = false;
       document.getElementById('submit-proof-btn').disabled = true;
 
-      document.getElementById('step-select').classList.add('hidden');
-      document.getElementById('step-payment').classList.remove('hidden');
+      document.getElementById('booking-form').classList.add('hidden');
+      document.getElementById('inline-upi-box').classList.remove('hidden');
       startPaymentTimer(data.expiresAt);
     } catch (err) {
       showAlert(err.message);
       btn.disabled = false;
       renderSummary();
     }
+  });
+
+  // Copy UPI ID first
+  document.getElementById('copy-upi-btn').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const upiId = document.getElementById('upi-id-text').textContent.trim();
+    const msgEl = document.getElementById('upi-app-msg');
+    msgEl.classList.add('hidden');
+    try {
+      await navigator.clipboard.writeText(upiId);
+    } catch {
+      // Fallback copy if clipboard blocked
+      const ta = document.createElement('textarea');
+      ta.value = upiId;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    upiCopied = true;
+    btn.textContent = '✅ UPI ID Copied!';
+  });
+
+  // Pay Now -> Only opens UPI app if UPI ID was copied first; prefers PhonePe, falls back to generic upi://
+  document.getElementById('pay-now-upi-btn').addEventListener('click', () => {
+    const msgEl = document.getElementById('upi-app-msg');
+    msgEl.classList.add('hidden');
+
+    if (!upiCopied) {
+      msgEl.textContent = '⚠️ Please copy the UPI ID first before clicking Pay Now.';
+      msgEl.classList.remove('hidden');
+      return;
+    }
+
+    if (!currentPaymentSession || !currentPaymentSession.upi) return;
+
+    const phonepeUri = currentPaymentSession.upi.phonepeUri;
+    const genericUpiUri = currentPaymentSession.upi.upiUri;
+
+    // Prefer PhonePe first, then fall back to generic upi:// intent so other UPI apps can open
+    const start = Date.now();
+    window.location.href = phonepeUri || genericUpiUri;
+
+    setTimeout(() => {
+      if (document.hidden || Date.now() - start > 2200) return;
+      if (genericUpiUri && phonepeUri !== genericUpiUri) {
+        window.location.href = genericUpiUri;
+      }
+      setTimeout(() => {
+        if (!document.hidden) {
+          msgEl.textContent = 'No UPI app opened automatically. Please install a UPI app (like PhonePe, GPay, or Paytm) or pay manually using the copied UPI ID.';
+          msgEl.classList.remove('hidden');
+        }
+      }, 1500);
+    }, 900);
   });
 
   // Enable Submit button when Payment Done checkbox is ticked and screenshot is attached
@@ -336,31 +387,6 @@
     document.getElementById('submit-proof-btn').disabled = !(checked && hasFile);
   }
   document.getElementById('payment-done-checkbox').addEventListener('change', syncSubmitButtonState);
-
-  // Save QR Code PNG
-  document.getElementById('save-qr-btn').addEventListener('click', () => {
-    const img = document.getElementById('upi-qr-img');
-    if (!img || !img.src) return;
-    const a = document.createElement('a');
-    a.href = img.src;
-    a.download = `malgudi-upi-qr-${currentPaymentSession ? currentPaymentSession.bookingId : 'pass'}.png`;
-    a.click();
-  });
-
-  // Copy UPI ID
-  async function copyUpiId(triggerBtn) {
-    const upiId = document.getElementById('upi-id-text').textContent.trim();
-    try {
-      await navigator.clipboard.writeText(upiId);
-      const orig = triggerBtn.textContent;
-      triggerBtn.textContent = '✓ Copied!';
-      setTimeout(() => { triggerBtn.textContent = orig; }, 1800);
-    } catch {
-      alert(`UPI ID: ${upiId}`);
-    }
-  }
-  document.getElementById('copy-upi-btn').addEventListener('click', (e) => copyUpiId(e.currentTarget));
-  document.getElementById('copy-upi-pill').addEventListener('click', (e) => copyUpiId(e.currentTarget));
 
   // Screenshot preview
   document.getElementById('screenshotInput').addEventListener('change', (e) => {

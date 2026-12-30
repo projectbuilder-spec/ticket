@@ -235,122 +235,82 @@
           </div>
 
           <button type="submit" id="init-pay-btn" class="btn-gold" disabled>
-            PAY NOW (₹0) →
+            Continue to Payment (₹0) →
           </button>
 
           <div class="security-badge">
             <span>🔒</span>
-            <span>Pay via UPI QR / UPI ID • Attach payment screenshot • Owner verifies &amp; sends E-Ticket on WhatsApp</span>
+            <span>Copy UPI ID → Pay Now in PhonePe / UPI App → Attach screenshot &amp; send to owner</span>
           </div>
         </form>
-      </div>
-    </section>
 
-    <!-- STEP 2: 15-MIN TIMER + UPI QR + INSTRUCTIONS + PAYMENT DONE & SCREENSHOT ON SAME PAGE -->
-    <section id="step-payment" class="card hidden" style="max-width: 640px; margin: 0 auto 24px; text-align:center;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-        <span class="status-pill status-PAYMENT_INITIATED">Step 2: Scan, Pay &amp; Upload Screenshot</span>
-        <span id="pay-timer-pill" style="background:#fef2f2; border:1px solid #fecaca; color:#dc2626; padding:5px 12px; border-radius:999px; font-weight:800; font-size:0.84rem;">
-          ⏱️ Hurry up! 15:00 left
-        </span>
-      </div>
-
-      <h2 class="section-title">Pay via UPI &amp; Attach Screenshot</h2>
-      <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:10px;">
-        Booking ID: <strong id="pay-booking-id" style="color:#0f172a;"></strong> •
-        Amount Assigned: <strong id="pay-amount-display" style="color:#059669;">₹0</strong>
-      </p>
-
-      <div class="steps-guide">
-        <div class="steps-guide-title">
-          <span>How to Complete Payment</span>
-          <span style="color:#dc2626; font-size:0.76rem;">Hurry up • Only 15 mins</span>
-        </div>
-        <div class="step-row">
-          <span class="step-num">1</span>
-          <span>Tap <strong>Save QR Image</strong> below (or copy the UPI ID).</span>
-        </div>
-        <div class="step-row">
-          <span class="step-num">2</span>
-          <span>Open <strong>PhonePe / GPay / Paytm</strong> and choose <strong>Scan &amp; Pay from Images / Gallery</strong>.</span>
-        </div>
-        <div class="step-row">
-          <span class="step-num">3</span>
-          <span>Select the saved QR image and pay the exact assigned amount.</span>
-        </div>
-        <div class="step-row">
-          <span class="step-num">4</span>
-          <span>Tick <strong>Payment Done</strong> below, attach your screenshot, and submit to the owner.</span>
-        </div>
-      </div>
-
-      <div class="qr-panel">
-        <img id="upi-qr-img" src="" alt="UPI Payment QR Code with Checkout Amount" />
-      </div>
-
-      <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin: 10px 0 14px;">
-        <button type="button" id="save-qr-btn" class="btn-gold" style="width:auto; padding:9px 18px; font-size:0.86rem;">
-          ⬇ Save QR Image
-        </button>
-        <button type="button" id="copy-upi-btn" class="btn-outline" style="padding:9px 18px; font-size:0.86rem;">
-          📋 Copy UPI ID
-        </button>
-      </div>
-
-      <div class="bank-box">
-        <div class="bank-row">
-          <span style="color:var(--text-muted);">UPI ID</span>
-          <span>
-            <strong id="upi-id-text" style="color:#0f172a;">mamathadhatri@ybl</strong>
-            <button type="button" id="copy-upi-pill" class="copy-pill">Copy</button>
-          </span>
-        </div>
-        <div class="bank-row">
-          <span style="color:var(--text-muted);">Payee Name</span>
-          <strong id="upi-payee-name">Malgudi Events</strong>
-        </div>
-        <div class="bank-row">
-          <span style="color:var(--text-muted);">Checkout Value</span>
-          <strong id="upi-amount-text" style="color:#059669;">₹0</strong>
-        </div>
-      </div>
-
-      <div class="upi-apps-grid">
-        <a id="upi-gpay-btn" href="#" class="upi-app-btn">GPay</a>
-        <a id="upi-phonepe-btn" href="#" class="upi-app-btn">Open PhonePe</a>
-        <a id="upi-paytm-btn" href="#" class="upi-app-btn">Paytm</a>
-        <a id="upi-any-btn" href="#" class="upi-app-btn">Any UPI App</a>
-      </div>
-
-      <!-- Direct Payment Done Checkbox + Screenshot Upload on the Same Page -->
-      <form id="proof-form" style="margin-top:18px; padding:18px; border-radius:12px; background:#f8fafc; border:1px solid #cbd5e1; text-align:left;">
-        <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:700; font-size:0.94rem; color:#0f172a; margin-bottom:14px;">
-          <input type="checkbox" id="payment-done-checkbox" required style="width:19px; height:19px; accent-color:#059669; cursor:pointer;" />
-          <span>Payment Done (I have paid ₹<span id="confirm-paid-amt">0</span> via UPI)</span>
-        </label>
-
-        <div class="form-group">
-          <label class="form-label" for="screenshotInput">Attach Payment Screenshot * (PNG / JPG / WebP)</label>
-          <input class="form-input" id="screenshotInput" type="file" required accept="image/png,image/jpeg,image/webp" />
-          <div id="ss-preview-wrap" class="hidden" style="margin-top:12px;text-align:center;">
-            <img id="ss-preview" src="" alt="Payment Screenshot Preview" style="max-width:100%;max-height:240px;border-radius:10px;border:1px solid #cbd5e1;" />
+        <!-- Inline UPI App Payment & Screenshot Section (Same Checkout Card, No QR, No Separate Page) -->
+        <div id="inline-upi-box" class="hidden" style="margin-top:18px; padding-top:18px; border-top:1px solid #e2e8f0;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+            <span class="status-pill status-PAYMENT_INITIATED">10-Min Payment Window</span>
+            <span id="pay-timer-pill" style="background:#fef2f2; border:1px solid #fecaca; color:#dc2626; padding:5px 12px; border-radius:999px; font-weight:800; font-size:0.84rem;">
+              ⏱️ 10:00 left
+            </span>
           </div>
-        </div>
 
-        <button type="submit" id="submit-proof-btn" class="btn-gold" disabled>
-          📲 Submit Screenshot to Owner on WhatsApp →
-        </button>
-      </form>
+          <div style="font-size:0.88rem; color:#475569; margin-bottom:12px;">
+            Booking ID: <strong id="pay-booking-id" style="color:#0f172a;"></strong> •
+            Amount: <strong id="pay-amount-display" style="color:#059669;">₹0</strong>
+          </div>
 
-      <div id="pending-box" class="hidden" style="margin-top:16px;padding:18px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;text-align:center;">
-        <div style="font-weight:800;color:#065f46;font-size:1.05rem;margin-bottom:8px;">⏳ Submitted to Owner — Pending Approval</div>
-        <p style="font-size:0.88rem;color:#047857;margin:0 0 14px;">
-          Once the owner approves your screenshot, your E-Ticket will be sent directly to your WhatsApp.
-        </p>
-        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-          <a id="open-owner-wa-btn" href="#" target="_blank" class="btn-gold" style="width:auto;padding:10px 18px;text-decoration:none;background:#059669;color:#fff;">📲 Send Approval Link to Owner 1 (+91 91648 03100)</a>
-          <a id="open-owner2-wa-btn" href="#" target="_blank" class="btn-gold" style="width:auto;padding:10px 18px;text-decoration:none;background:#1e1b4b;color:#fff;">📲 Send Approval Link to Owner 2 (+91 77958 03100)</a>
-          <a id="track-ticket-btn" href="#" class="btn-outline" style="padding:10px 18px;text-decoration:none;">Track Booking Status →</a>
+          <!-- Step A: Copy UPI ID First -->
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; margin-bottom:12px;">
+            <div style="font-size:0.8rem; font-weight:700; color:#0f172a; margin-bottom:8px;">
+              Step 1: Copy UPI ID First (Required before opening UPI App)
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+              <div>
+                <div style="font-size:0.75rem; color:#64748b;">Owner UPI ID</div>
+                <strong id="upi-id-text" style="font-size:0.98rem; color:#0f172a;">mamathadhatri@ybl</strong>
+              </div>
+              <button type="button" id="copy-upi-btn" class="btn-outline" style="padding:8px 16px; font-size:0.84rem; border-color:#1e1b4b; color:#1e1b4b;">
+                📋 Copy UPI ID
+              </button>
+            </div>
+          </div>
+
+          <!-- Step B: Pay Now (Opens PhonePe / UPI App) -->
+          <button type="button" id="pay-now-upi-btn" class="btn-gold" style="background:linear-gradient(135deg,#5f259f,#4338ca); margin-bottom:8px;">
+            📱 Pay Now (Open PhonePe / UPI App) →
+          </button>
+          <div id="upi-app-msg" class="hidden alert alert-error" style="margin-top:8px; margin-bottom:8px; font-size:0.84rem;"></div>
+
+          <!-- Step C: Come back within 10 mins & Attach Screenshot -->
+          <form id="proof-form" style="margin-top:14px; padding:14px; border-radius:12px; background:#f8fafc; border:1px solid #cbd5e1; text-align:left;">
+            <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:700; font-size:0.9rem; color:#0f172a; margin-bottom:12px;">
+              <input type="checkbox" id="payment-done-checkbox" required style="width:18px; height:18px; accent-color:#059669; cursor:pointer;" />
+              <span>Payment Done (I paid ₹<span id="confirm-paid-amt">0</span> in my UPI app)</span>
+            </label>
+
+            <div class="form-group">
+              <label class="form-label" for="screenshotInput">Attach Payment Screenshot * (PNG / JPG / WebP)</label>
+              <input class="form-input" id="screenshotInput" type="file" required accept="image/png,image/jpeg,image/webp" />
+              <div id="ss-preview-wrap" class="hidden" style="margin-top:10px;text-align:center;">
+                <img id="ss-preview" src="" alt="Payment Screenshot Preview" style="max-width:100%;max-height:200px;border-radius:10px;border:1px solid #cbd5e1;" />
+              </div>
+            </div>
+
+            <button type="submit" id="submit-proof-btn" class="btn-gold" disabled>
+              📲 Submit Screenshot to Owner on WhatsApp →
+            </button>
+          </form>
+
+          <div id="pending-box" class="hidden" style="margin-top:14px;padding:16px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;text-align:center;">
+            <div style="font-weight:800;color:#065f46;font-size:1rem;margin-bottom:6px;">⏳ Submitted to Owner — Pending Approval</div>
+            <p style="font-size:0.84rem;color:#047857;margin:0 0 12px;">
+              Once approved by the owner, your E-Ticket will be sent directly to your WhatsApp.
+            </p>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+              <a id="open-owner-wa-btn" href="#" target="_blank" class="btn-gold" style="width:auto;padding:9px 16px;text-decoration:none;background:#059669;color:#fff;font-size:0.84rem;">📲 Send to Owner 1 (+91 91648 03100)</a>
+              <a id="open-owner2-wa-btn" href="#" target="_blank" class="btn-gold" style="width:auto;padding:9px 16px;text-decoration:none;background:#1e1b4b;color:#fff;font-size:0.84rem;">📲 Send to Owner 2 (+91 77958 03100)</a>
+              <a id="track-ticket-btn" href="#" class="btn-outline" style="padding:9px 16px;text-decoration:none;font-size:0.84rem;">Track Ticket →</a>
+            </div>
+          </div>
         </div>
       </div>
     </section>

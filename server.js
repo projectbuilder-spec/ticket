@@ -1091,7 +1091,7 @@ app.post('/api/bookings/init', bookingInitLimiter, async (req, res) => {
 
     const bookingId = generateBookingId();
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + 15 * 60 * 1000); // 15-minute payment window
+    const expiresAt = new Date(now.getTime() + 10 * 60 * 1000); // 10-minute payment window
 
     await createBooking({
       id: bookingId,
