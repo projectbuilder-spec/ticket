@@ -1,5 +1,8 @@
 const crypto = require('node:crypto');
 
+if ((process.env.NODE_ENV === 'production' || process.env.VERCEL) && !process.env.APP_SECRET) {
+  throw new Error('APP_SECRET must be configured in production; refusing to start with an ephemeral signing key.');
+}
 const APP_SECRET = process.env.APP_SECRET || crypto.randomBytes(32).toString('hex');
 
 /**
