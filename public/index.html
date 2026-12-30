@@ -270,7 +270,7 @@
               <button type="button" id="save-qr-btn" class="btn-outline" style="padding:7px 13px; font-size:0.8rem;">
                 ⬇ Save QR
               </button>
-              <button type="button" id="copy-upi-btn" class="btn-outline" style="padding:7px 13px; font-size:0.8rem;">
+              <button type="button" id="copy-upi-btn" class="btn-outline" style="padding:7px 13px; font-size:0.8rem; border-color:#059669; color:#059669;">
                 📋 Copy UPI ID
               </button>
             </div>
@@ -279,7 +279,11 @@
             </div>
           </div>
 
-          <!-- Pay Now -> Uses P2P-safe openAmountUpiUri (triggers permission prompt & avoids NPCI decline) -->
+          <div class="alert" style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; font-size:0.8rem; text-align:left; margin-bottom:10px;">
+            💡 <strong>If UPI Link Declines:</strong> Tap <strong>Copy UPI ID</strong> above, open PhonePe/GPay from your phone, tap <strong>To UPI ID</strong>, paste <code>mamathadhatri@ybl</code>, and pay ₹<span id="hint-amt">0</span>.
+          </div>
+
+          <!-- Pay Now -> Uses P2P-safe openAmountUpiUri -->
           <button type="button" id="pay-now-upi-btn" class="btn-gold" style="background:linear-gradient(135deg,#5f259f,#4338ca); margin-bottom:8px;">
             📱 Pay Now (Open PhonePe / UPI App) →
           </button>

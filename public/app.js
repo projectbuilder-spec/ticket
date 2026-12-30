@@ -306,6 +306,8 @@
       document.getElementById('pay-booking-id').textContent = data.bookingId;
       document.getElementById('pay-amount-display').textContent = amountFormatted;
       document.getElementById('confirm-paid-amt').textContent = data.totalAmount.toLocaleString('en-IN');
+      const hintAmtEl = document.getElementById('hint-amt');
+      if (hintAmtEl) hintAmtEl.textContent = data.totalAmount.toLocaleString('en-IN');
       if (data.upi) {
         if (data.upi.upiId) document.getElementById('upi-id-text').textContent = data.upi.upiId;
         const qrImg = document.getElementById('upi-qr-img');
