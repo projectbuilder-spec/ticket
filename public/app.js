@@ -346,16 +346,10 @@
     btn.textContent = '✅ UPI ID Copied!';
   });
 
-  // Pay Now -> Prompts user permission to open PhonePe (or fallback UPI app) with all payment details pre-filled
+  // Pay Now -> Immediately triggers PhonePe (or fallback UPI app) with all payment details
   document.getElementById('pay-now-upi-btn').addEventListener('click', () => {
     const msgEl = document.getElementById('upi-app-msg');
     msgEl.classList.add('hidden');
-
-    if (!upiCopied) {
-      msgEl.textContent = '⚠️ Please copy the UPI ID first before clicking Pay Now.';
-      msgEl.classList.remove('hidden');
-      return;
-    }
 
     if (!currentPaymentSession || !currentPaymentSession.upi) return;
 
@@ -372,7 +366,7 @@
       }
       setTimeout(() => {
         if (!document.hidden) {
-          msgEl.textContent = 'No UPI app opened. Please install PhonePe or another UPI app, or pay manually using the copied UPI ID.';
+          msgEl.textContent = 'No UPI app is available on this device. Please install a UPI app (such as PhonePe, GPay, Paytm, or BHIM) to complete payment.';
           msgEl.classList.remove('hidden');
         }
       }, 1500);

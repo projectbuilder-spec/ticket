@@ -258,23 +258,18 @@
             Amount: <strong id="pay-amount-display" style="color:#059669;">₹0</strong>
           </div>
 
-          <!-- Step A: Copy UPI ID First -->
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; margin-bottom:12px;">
-            <div style="font-size:0.8rem; font-weight:700; color:#0f172a; margin-bottom:8px;">
-              Step 1: Copy UPI ID First (Required before opening UPI App)
+          <!-- Optional Copy UPI ID -->
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div>
+              <div style="font-size:0.75rem; color:#64748b;">UPI ID</div>
+              <strong id="upi-id-text" style="font-size:0.95rem; color:#0f172a;">mamathadhatri@ybl</strong>
             </div>
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-              <div>
-                <div style="font-size:0.75rem; color:#64748b;">Owner UPI ID</div>
-                <strong id="upi-id-text" style="font-size:0.98rem; color:#0f172a;">mamathadhatri@ybl</strong>
-              </div>
-              <button type="button" id="copy-upi-btn" class="btn-outline" style="padding:8px 16px; font-size:0.84rem; border-color:#1e1b4b; color:#1e1b4b;">
-                📋 Copy UPI ID
-              </button>
-            </div>
+            <button type="button" id="copy-upi-btn" class="btn-outline" style="padding:7px 14px; font-size:0.82rem;">
+              📋 Copy UPI ID
+            </button>
           </div>
 
-          <!-- Step B: Pay Now (Triggers Browser Permission Popup -> Opens PhonePe / UPI App with Payment Details) -->
+          <!-- Pay Now -> Directly Opens PhonePe / Available UPI App -->
           <button type="button" id="pay-now-upi-btn" class="btn-gold" style="background:linear-gradient(135deg,#5f259f,#4338ca); margin-bottom:8px;">
             📱 Pay Now (Open PhonePe / UPI App) →
           </button>
