@@ -380,22 +380,24 @@
     btn.textContent = '✅ UPI ID Copied!';
   });
 
-  // Pay Now -> Uses P2P-safe openAmountUpiUri (avoids NPCI locked-amount decline on personal @ybl UPI IDs)
+  // Open UPI App First/Home Interface (no pay?pa=... params so NPCI does not decline)
   document.getElementById('pay-now-upi-btn').addEventListener('click', () => {
     const msgEl = document.getElementById('upi-app-msg');
     msgEl.classList.add('hidden');
 
-    if (!currentPaymentSession || !currentPaymentSession.upi) return;
-
-    const safeUpiUri = currentPaymentSession.upi.openAmountUpiUri || currentPaymentSession.upi.upiUri;
-    window.location.href = safeUpiUri;
+    const start = Date.now();
+    window.location.href = 'phonepe://';
 
     setTimeout(() => {
-      if (!document.hidden) {
-        msgEl.textContent = 'No UPI app opened automatically. Please install a UPI app (PhonePe, GPay, Paytm, or BHIM) or use Copy QR / Copy UPI ID above.';
-        msgEl.classList.remove('hidden');
-      }
-    }, 2200);
+      if (document.hidden || Date.now() - start > 2200) return;
+      window.location.href = 'upi://';
+      setTimeout(() => {
+        if (!document.hidden) {
+          msgEl.textContent = 'No UPI app opened automatically. Please open PhonePe, GPay, Paytm, or BHIM from your phone and scan/paste the saved QR or copied UPI ID.';
+          msgEl.classList.remove('hidden');
+        }
+      }, 1500);
+    }, 900);
   });
 
   // Enable Submit button when Payment Done checkbox is ticked and screenshot is attached
