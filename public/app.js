@@ -63,6 +63,20 @@
   const quantities = {};
   let appliedCoupon = null;
   let currentPaymentSession = null;
+  let checkoutTimerInterval = null;
+  const CART_KEY = 'malgudi_booking_cart_v1';
+
+  function saveCart() {
+    try {
+      localStorage.setItem(CART_KEY, JSON.stringify({
+        quantities,
+        bookerName: document.getElementById('bookerName')?.value || '',
+        bookerPhone: document.getElementById('bookerPhone')?.value || '',
+        bookerEmail: document.getElementById('bookerEmail')?.value || '',
+        guestNames: document.getElementById('guestNames')?.value || '',
+      }));
+    } catch {}
+  }
 
   const globalAlert = document.getElementById('global-alert');
   function showAlert(msg, isError = true) {
@@ -104,6 +118,19 @@
       tiers = DEFAULT_TIERS;
     }
     for (const t of tiers) quantities[t.id] = 0;
+    try {
+      const savedCart = JSON.parse(localStorage.getItem(CART_KEY) || 'null');
+      if (savedCart?.quantities) {
+        for (const tier of tiers) {
+          const qty = Number(savedCart.quantities[tier.id] || 0);
+          quantities[tier.id] = Number.isInteger(qty) ? Math.max(0, Math.min(20, qty)) : 0;
+        }
+        for (const [id, value] of [['bookerName', savedCart.bookerName], ['bookerPhone', savedCart.bookerPhone], ['bookerEmail', savedCart.bookerEmail], ['guestNames', savedCart.guestNames]]) {
+          const field = document.getElementById(id);
+          if (field && typeof value === 'string') field.value = value;
+        }
+      }
+    } catch {}
     renderTiers();
     renderSummary();
   }
@@ -144,6 +171,7 @@
         if (action === 'dec' && quantities[id] > 0) quantities[id]--;
         renderTiers();
         renderSummary();
+        saveCart();
       });
     });
   }
@@ -224,10 +252,48 @@
   const ACTIVE_SESSION_KEY = 'malgudi_active_payment_session_v1';
 
   function showInlinePaymentSession(data) {
+    const expiresAt = new Date(data.expiresAt || Date.now() + 10 * 60 * 1000).getTime();
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+      try { localStorage.removeItem(ACTIVE_SESSION_KEY); } catch {}
+      currentPaymentSession = null;
+      document.getElementById('inline-upi-box').classList.add('hidden');
+      document.getElementById('booking-form').classList.remove('hidden');
+      showAlert('Your 10-minute checkout session expired. Your cart is saved—review it and start checkout again.');
+      return;
+    }
+    data.expiresAt = new Date(expiresAt).toISOString();
     currentPaymentSession = data;
     try {
       localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(data));
     } catch {}
+
+    if (checkoutTimerInterval) clearInterval(checkoutTimerInterval);
+    let timer = document.getElementById('checkout-expiry-timer');
+    if (!timer) {
+      timer = document.createElement('div');
+      timer.id = 'checkout-expiry-timer';
+      timer.setAttribute('role', 'timer');
+      timer.style.cssText = 'margin:10px 0;padding:10px 12px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-weight:800;text-align:center;';
+      document.getElementById('inline-upi-box').prepend(timer);
+    }
+    const updateTimer = () => {
+      const remaining = Math.max(0, expiresAt - Date.now());
+      timer.textContent = remaining > 0
+        ? `Complete payment within ${String(Math.floor(remaining / 60000)).padStart(2, '0')}:${String(Math.floor((remaining % 60000) / 1000)).padStart(2, '0')}`
+        : 'Checkout expired';
+      if (remaining <= 0) {
+        clearInterval(checkoutTimerInterval);
+        checkoutTimerInterval = null;
+        currentPaymentSession = null;
+        try { localStorage.removeItem(ACTIVE_SESSION_KEY); } catch {}
+        document.getElementById('inline-upi-box').classList.add('hidden');
+        document.getElementById('booking-form').classList.remove('hidden');
+        document.getElementById('proof-form').reset();
+        showAlert('Your 10-minute checkout session expired. Your cart is saved—start checkout again for a fresh payment session.');
+      }
+    };
+    updateTimer();
+    checkoutTimerInterval = setInterval(updateTimer, 1000);
 
     const amountFormatted = `₹${Number(data.totalAmount).toLocaleString('en-IN')}`;
     document.getElementById('pay-booking-id').textContent = data.bookingId;
@@ -301,6 +367,7 @@
         bookerEmail: payload.bookerEmail,
         bookerPhone: payload.bookerPhone,
       });
+      saveCart();
     } catch (err) {
       showAlert(err.message);
       btn.disabled = false;
@@ -417,6 +484,11 @@
       btn.disabled = false;
       btn.textContent = '📲 Submit to Owner on WhatsApp →';
     }
+  });
+
+  ['bookerName', 'bookerPhone', 'bookerEmail', 'guestNames'].forEach((id) => {
+    const field = document.getElementById(id);
+    if (field) field.addEventListener('input', saveCart);
   });
 
   loadTiers();

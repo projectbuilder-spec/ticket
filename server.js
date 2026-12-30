@@ -848,7 +848,7 @@ app.post('/api/phonepe/initiate', bookingInitLimiter, async (req, res) => {
       amountPaise: Math.round(Number(booking.total_amount) * 100),
       redirectUrl,
       message: `Malgudi Events (${booking.id})`,
-      expireAfterSeconds: 1200,
+      expireAfterSeconds: 600,
       metaInfo: {
         udf1: booking.id,
         udf2: booking.booker_phone,
@@ -1180,7 +1180,7 @@ app.post('/api/bookings/init', bookingInitLimiter, async (req, res) => {
 
     const bookingId = generateBookingId();
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000); // Keep session valid while user completes payment
+    const expiresAt = new Date(now.getTime() + 10 * 60 * 1000); // 10-minute checkout window; payment token expires with it
 
     await createBooking({
       id: bookingId,
@@ -1884,8 +1884,12 @@ app.get('/api/bookings/:bookingId/status', async (req, res) => {
 
 app.post('/api/admin/login', adminLoginLimiter, async (req, res) => {
   const { username, password } = req.body || {};
-  const expectedUser = process.env.ADMIN_USERNAME || 'owner';
-  const expectedPass = process.env.ADMIN_PASSWORD || 'Malgudi@2027';
+  const expectedUser = process.env.ADMIN_USERNAME || '';
+  const expectedPass = process.env.ADMIN_PASSWORD || '';
+
+  if (!expectedUser || !expectedPass) {
+    return res.status(503).json({ error: 'Owner login is not configured. Set ADMIN_USERNAME and ADMIN_PASSWORD in the deployment environment.' });
+  }
 
   if (!safeEqual(String(username || ''), expectedUser) || !safeEqual(String(password || ''), expectedPass)) {
     await logAudit({
@@ -1999,7 +2003,7 @@ app.post('/api/admin/webauthn/login', adminLoginLimiter, async (req, res) => {
 
   const sessionToken = signToken({
     role: 'owner',
-    username: process.env.ADMIN_USERNAME || 'owner',
+    username: process.env.ADMIN_USERNAME || '',
     exp: Date.now() + 5 * 24 * 60 * 60 * 1000,
   });
 
