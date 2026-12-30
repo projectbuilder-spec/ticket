@@ -1251,7 +1251,7 @@ app.post(
       const approveToken = signToken({
         bookingId,
         purpose: 'owner_quick_approve',
-        exp: Date.now() + 72 * 60 * 60 * 1000,
+        exp: Date.now() + 5 * 24 * 60 * 60 * 1000, // 5 days retention
       });
       const reviewUrl = `${origin}/api/owner-review?token=${encodeURIComponent(approveToken)}`;
 
@@ -1694,14 +1694,14 @@ app.post('/api/admin/login', adminLoginLimiter, async (req, res) => {
   const sessionToken = signToken({
     role: 'owner',
     username: expectedUser,
-    exp: Date.now() + 8 * 60 * 60 * 1000,
+    exp: Date.now() + 5 * 24 * 60 * 60 * 1000,
   });
 
   res.cookie('malgudi_admin_session', sessionToken, {
     httpOnly: true,
     sameSite: 'strict',
     secure: process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL),
-    maxAge: 8 * 60 * 60 * 1000,
+    maxAge: 5 * 24 * 60 * 60 * 1000,
   });
 
   await logAudit({
@@ -1795,14 +1795,14 @@ app.post('/api/admin/webauthn/login', adminLoginLimiter, async (req, res) => {
   const sessionToken = signToken({
     role: 'owner',
     username: process.env.ADMIN_USERNAME || 'owner',
-    exp: Date.now() + 8 * 60 * 60 * 1000,
+    exp: Date.now() + 5 * 24 * 60 * 60 * 1000,
   });
 
   res.cookie('malgudi_admin_session', sessionToken, {
     httpOnly: true,
     sameSite: 'strict',
     secure: process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL),
-    maxAge: 8 * 60 * 60 * 1000,
+    maxAge: 5 * 24 * 60 * 60 * 1000,
   });
 
   await logAudit({
