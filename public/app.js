@@ -442,7 +442,7 @@
         throw new Error(data.error || 'Could not submit payment screenshot.');
       }
 
-      stopPaymentTimer();
+      try { localStorage.removeItem(ACTIVE_SESSION_KEY); } catch {}
       document.getElementById('proof-form').classList.add('hidden');
       const pendingBox = document.getElementById('pending-box');
       pendingBox.classList.remove('hidden');

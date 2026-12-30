@@ -244,31 +244,17 @@
           </div>
         </form>
 
-        <!-- Inline UPI App Payment & Screenshot Section (Same Checkout Card, No QR, No Separate Page) -->
+        <!-- Inline QR & Screenshot Section (Stays Open Until Paid & Submitted) -->
         <div id="inline-upi-box" class="hidden" style="margin-top:18px; padding-top:18px; border-top:1px solid #e2e8f0;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-            <span class="status-pill status-PAYMENT_INITIATED">10-Min Payment Window</span>
-            <span id="pay-timer-pill" style="background:#fef2f2; border:1px solid #fecaca; color:#dc2626; padding:5px 12px; border-radius:999px; font-weight:800; font-size:0.84rem;">
-              ⏱️ 10:00 left
-            </span>
-          </div>
-
           <div style="font-size:0.88rem; color:#475569; margin-bottom:12px;">
             Booking ID: <strong id="pay-booking-id" style="color:#0f172a;"></strong> •
             Amount: <strong id="pay-amount-display" style="color:#059669;">₹0</strong>
           </div>
 
-          <!-- UPI QR & UPI ID (Manual Payment Only — No App Opening) -->
+          <!-- Simple QR + 2 Options Only (Copy UPI ID & Save QR) -->
           <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; margin-bottom:12px; text-align:center;">
             <div id="qr-wrap" class="qr-panel" style="margin:4px auto 10px;">
-              <img id="upi-qr-img" src="" alt="UPI QR Code" style="width:185px; height:185px;" />
-            </div>
-            <div id="qr-expired-box" class="hidden" style="margin:8px auto 10px; padding:18px; border-radius:12px; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c;">
-              <div style="font-weight:800; font-size:0.95rem;">❌ QR Expired / Invalid</div>
-              <div style="font-size:0.8rem; margin-top:4px;">Your 10-minute payment timer ended. Please start a new booking.</div>
-              <button type="button" id="restart-booking-btn" class="btn-gold" style="margin-top:10px; width:auto; padding:8px 18px; font-size:0.82rem;">
-                Restart Booking →
-              </button>
+              <img id="upi-qr-img" src="" alt="Payment QR Code" style="width:185px; height:185px;" />
             </div>
 
             <div style="font-size:0.85rem; color:#0f172a; margin-bottom:10px;">
@@ -283,20 +269,17 @@
                 ⬇ Save QR
               </button>
             </div>
-            <div style="font-size:0.78rem; color:#64748b; margin-top:8px;">
-              Save the QR or copy the UPI ID, pay manually in your UPI app, then attach your screenshot below.
-            </div>
           </div>
 
-          <!-- Step C: Come back within 10 mins & Attach Screenshot -->
+          <!-- Payment Done Tick + Choose File -->
           <form id="proof-form" style="margin-top:14px; padding:14px; border-radius:12px; background:#f8fafc; border:1px solid #cbd5e1; text-align:left;">
             <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:700; font-size:0.9rem; color:#0f172a; margin-bottom:12px;">
               <input type="checkbox" id="payment-done-checkbox" required style="width:18px; height:18px; accent-color:#059669; cursor:pointer;" />
-              <span>Payment Done (I paid ₹<span id="confirm-paid-amt">0</span> in my UPI app)</span>
+              <span>Payment Done (₹<span id="confirm-paid-amt">0</span>)</span>
             </label>
 
             <div class="form-group">
-              <label class="form-label" for="screenshotInput">Attach Payment Screenshot * (PNG / JPG / WebP)</label>
+              <label class="form-label" for="screenshotInput">Attach Payment Screenshot * (Choose File)</label>
               <input class="form-input" id="screenshotInput" type="file" required accept="image/png,image/jpeg,image/webp" />
               <div id="ss-preview-wrap" class="hidden" style="margin-top:10px;text-align:center;">
                 <img id="ss-preview" src="" alt="Payment Screenshot Preview" style="max-width:100%;max-height:200px;border-radius:10px;border:1px solid #cbd5e1;" />

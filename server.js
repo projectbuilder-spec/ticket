@@ -1091,7 +1091,7 @@ app.post('/api/bookings/init', bookingInitLimiter, async (req, res) => {
 
     const bookingId = generateBookingId();
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + 10 * 60 * 1000); // 10-minute payment window
+    const expiresAt = new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000); // Keep session valid while user completes payment
 
     await createBooking({
       id: bookingId,
@@ -1201,10 +1201,6 @@ app.post(
       }
       if (booking.status !== 'PAYMENT_INITIATED') {
         return res.status(409).json({ error: `Payment proof already submitted (Current status: ${booking.status}).` });
-      }
-      if (booking.expires_at && new Date(booking.expires_at).getTime() < Date.now()) {
-        await updateBooking(bookingId, { status: 'EXPIRED' });
-        return res.status(403).json({ error: '10-minute payment window expired. This QR/booking is now invalid. Please start a new booking.' });
       }
 
       const rawRef = String(paymentReference || utrNumber || '').trim();
