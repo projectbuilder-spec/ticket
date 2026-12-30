@@ -258,32 +258,35 @@
             Amount: <strong id="pay-amount-display" style="color:#059669;">₹0</strong>
           </div>
 
-          <!-- UPI QR & UPI ID -->
+          <!-- UPI QR & UPI ID (Manual Payment Only — No App Opening) -->
           <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; margin-bottom:12px; text-align:center;">
-            <div class="qr-panel" style="margin:4px auto 10px;">
+            <div id="qr-wrap" class="qr-panel" style="margin:4px auto 10px;">
               <img id="upi-qr-img" src="" alt="UPI QR Code" style="width:185px; height:185px;" />
+            </div>
+            <div id="qr-expired-box" class="hidden" style="margin:8px auto 10px; padding:18px; border-radius:12px; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c;">
+              <div style="font-weight:800; font-size:0.95rem;">❌ QR Expired / Invalid</div>
+              <div style="font-size:0.8rem; margin-top:4px;">Your 10-minute payment timer ended. Please start a new booking.</div>
+              <button type="button" id="restart-booking-btn" class="btn-gold" style="margin-top:10px; width:auto; padding:8px 18px; font-size:0.82rem;">
+                Restart Booking →
+              </button>
             </div>
 
             <div style="font-size:0.85rem; color:#0f172a; margin-bottom:10px;">
               UPI ID: <strong id="upi-id-text">mamathadhatri@ybl</strong>
             </div>
 
-            <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-              <button type="button" id="copy-upi-btn" class="btn-outline" style="padding:7px 14px; font-size:0.82rem;">
+            <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">
+              <button type="button" id="copy-upi-btn" class="btn-outline" style="padding:8px 16px; font-size:0.84rem;">
                 📋 Copy UPI ID
               </button>
-              <button type="button" id="save-qr-only-btn" class="btn-outline" style="padding:7px 14px; font-size:0.82rem;">
+              <button type="button" id="save-qr-only-btn" class="btn-gold" style="width:auto; padding:8px 18px; font-size:0.84rem;">
                 ⬇ Save QR
               </button>
             </div>
-
-            <!-- Single button: Save QR & Raw Open UPI (no merchant/payment params, works on all UPI apps) -->
-            <button type="button" id="save-qr-btn" class="btn-gold" style="background:linear-gradient(135deg,#5f259f,#4338ca);">
-              ⬇ Save QR &amp; Open UPI App →
-            </button>
+            <div style="font-size:0.78rem; color:#64748b; margin-top:8px;">
+              Save the QR or copy the UPI ID, pay manually in your UPI app, then attach your screenshot below.
+            </div>
           </div>
-
-          <div id="upi-app-msg" class="hidden alert alert-error" style="margin-top:8px; margin-bottom:8px; font-size:0.84rem;"></div>
 
           <!-- Step C: Come back within 10 mins & Attach Screenshot -->
           <form id="proof-form" style="margin-top:14px; padding:14px; border-radius:12px; background:#f8fafc; border:1px solid #cbd5e1; text-align:left;">

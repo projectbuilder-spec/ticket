@@ -245,12 +245,21 @@
         stopPaymentTimer();
         currentPaymentSession = null;
         upiCopied = false;
-        document.getElementById('inline-upi-box').classList.add('hidden');
-        document.getElementById('booking-form').classList.remove('hidden');
-        const payBtn = document.getElementById('init-pay-btn');
-        if (payBtn) payBtn.disabled = false;
-        renderSummary();
-        showAlert('⏱️ 10-minute payment window expired! Please re-check your passes and try again.');
+        // Invalidate QR and lock payment proof form when 10-minute timer expires
+        const qrImg = document.getElementById('upi-qr-img');
+        if (qrImg) qrImg.removeAttribute('src');
+        const qrWrap = document.getElementById('qr-wrap');
+        if (qrWrap) qrWrap.classList.add('hidden');
+        const qrExp = document.getElementById('qr-expired-box');
+        if (qrExp) qrExp.classList.remove('hidden');
+        const copyBtn = document.getElementById('copy-upi-btn');
+        if (copyBtn) copyBtn.disabled = true;
+        const saveBtn = document.getElementById('save-qr-only-btn');
+        if (saveBtn) saveBtn.disabled = true;
+        document.getElementById('payment-done-checkbox').disabled = true;
+        document.getElementById('screenshotInput').disabled = true;
+        document.getElementById('submit-proof-btn').disabled = true;
+        showAlert('⏱️ 10-minute timer expired! Your QR code is now invalid. Please restart your booking.');
       }
     };
     tick();
@@ -313,8 +322,13 @@
       }
 
       document.getElementById('copy-upi-btn').textContent = '📋 Copy UPI ID';
-      document.getElementById('upi-app-msg').classList.add('hidden');
+      document.getElementById('copy-upi-btn').disabled = false;
+      document.getElementById('save-qr-only-btn').disabled = false;
+      document.getElementById('qr-wrap').classList.remove('hidden');
+      document.getElementById('qr-expired-box').classList.add('hidden');
+      document.getElementById('payment-done-checkbox').disabled = false;
       document.getElementById('payment-done-checkbox').checked = false;
+      document.getElementById('screenshotInput').disabled = false;
       document.getElementById('submit-proof-btn').disabled = true;
 
       document.getElementById('booking-form').classList.add('hidden');
@@ -328,18 +342,19 @@
   });
 
   function downloadQrImage() {
+    if (!currentPaymentSession) return;
     const img = document.getElementById('upi-qr-img');
     if (img && img.src) {
       const a = document.createElement('a');
       a.href = img.src;
-      a.download = `malgudi-upi-qr-${currentPaymentSession ? currentPaymentSession.bookingId : 'pass'}.png`;
+      a.download = `malgudi-upi-qr-${currentPaymentSession.bookingId}.png`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
     }
   }
 
-  // Save QR only
+  // Save QR
   document.getElementById('save-qr-only-btn').addEventListener('click', (e) => {
     downloadQrImage();
     const btn = e.currentTarget;
@@ -351,8 +366,6 @@
   document.getElementById('copy-upi-btn').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     const upiId = document.getElementById('upi-id-text').textContent.trim();
-    const msgEl = document.getElementById('upi-app-msg');
-    msgEl.classList.add('hidden');
     try {
       await navigator.clipboard.writeText(upiId);
     } catch {
@@ -367,20 +380,14 @@
     btn.textContent = '✅ UPI ID Copied!';
   });
 
-  // Save QR & Raw Open UPI (no merchant/payment details, lets phone open any installed UPI app)
-  document.getElementById('save-qr-btn').addEventListener('click', () => {
-    const msgEl = document.getElementById('upi-app-msg');
-    msgEl.classList.add('hidden');
-    downloadQrImage();
-
-    window.location.href = 'upi://pay';
-
-    setTimeout(() => {
-      if (!document.hidden) {
-        msgEl.textContent = 'QR saved! Please open any UPI app on your phone and scan/paste the saved QR or copied UPI ID.';
-        msgEl.classList.remove('hidden');
-      }
-    }, 2000);
+  // Restart booking after QR expires
+  document.getElementById('restart-booking-btn').addEventListener('click', () => {
+    clearAlert();
+    document.getElementById('inline-upi-box').classList.add('hidden');
+    document.getElementById('booking-form').classList.remove('hidden');
+    const payBtn = document.getElementById('init-pay-btn');
+    if (payBtn) payBtn.disabled = false;
+    renderSummary();
   });
 
   // Enable Submit button when Payment Done checkbox is ticked and screenshot is attached

@@ -1202,6 +1202,10 @@ app.post(
       if (booking.status !== 'PAYMENT_INITIATED') {
         return res.status(409).json({ error: `Payment proof already submitted (Current status: ${booking.status}).` });
       }
+      if (booking.expires_at && new Date(booking.expires_at).getTime() < Date.now()) {
+        await updateBooking(bookingId, { status: 'EXPIRED' });
+        return res.status(403).json({ error: '10-minute payment window expired. This QR/booking is now invalid. Please start a new booking.' });
+      }
 
       const rawRef = String(paymentReference || utrNumber || '').trim();
       if (!req.file && (rawRef.length < 6 || rawRef.length > 64)) {
