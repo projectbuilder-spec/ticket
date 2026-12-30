@@ -220,53 +220,45 @@
     }
   });
 
-  // 10-minute background payment countdown timer -> resets checkout if expired
-  let paymentTimerInterval = null;
-  let upiCopied = false;
+  // Keep active payment session in localStorage so switching apps on mobile never closes or fails the page
+  const ACTIVE_SESSION_KEY = 'malgudi_active_payment_session_v1';
 
-  function stopPaymentTimer() {
-    if (paymentTimerInterval) {
-      clearInterval(paymentTimerInterval);
-      paymentTimerInterval = null;
+  function showInlinePaymentSession(data) {
+    currentPaymentSession = data;
+    try {
+      localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(data));
+    } catch {}
+
+    const amountFormatted = `₹${Number(data.totalAmount).toLocaleString('en-IN')}`;
+    document.getElementById('pay-booking-id').textContent = data.bookingId;
+    document.getElementById('pay-amount-display').textContent = amountFormatted;
+    document.getElementById('confirm-paid-amt').textContent = Number(data.totalAmount).toLocaleString('en-IN');
+    if (data.upi) {
+      if (data.upi.upiId) document.getElementById('upi-id-text').textContent = data.upi.upiId;
+      const qrImg = document.getElementById('upi-qr-img');
+      if (qrImg) qrImg.src = data.upi.openAmountQrDataUrl || data.upi.qrDataUrl || '';
     }
-  }
-  function startPaymentTimer(expiresAtIso) {
-    stopPaymentTimer();
-    const expiryMs = expiresAtIso ? new Date(expiresAtIso).getTime() : Date.now() + 10 * 60 * 1000;
-    const tick = () => {
-      const remainingMs = Math.max(0, expiryMs - Date.now());
-      const mins = Math.floor(remainingMs / 60000);
-      const secs = Math.floor((remainingMs % 60000) / 1000);
-      const label = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-      const p1 = document.getElementById('pay-timer-pill');
-      if (p1) p1.textContent = `⏱️ ${label} left`;
 
-      if (remainingMs <= 0) {
-        stopPaymentTimer();
-        currentPaymentSession = null;
-        upiCopied = false;
-        // Invalidate QR and lock payment proof form when 10-minute timer expires
-        const qrImg = document.getElementById('upi-qr-img');
-        if (qrImg) qrImg.removeAttribute('src');
-        const qrWrap = document.getElementById('qr-wrap');
-        if (qrWrap) qrWrap.classList.add('hidden');
-        const qrExp = document.getElementById('qr-expired-box');
-        if (qrExp) qrExp.classList.remove('hidden');
-        const copyBtn = document.getElementById('copy-upi-btn');
-        if (copyBtn) copyBtn.disabled = true;
-        const saveBtn = document.getElementById('save-qr-only-btn');
-        if (saveBtn) saveBtn.disabled = true;
-        document.getElementById('payment-done-checkbox').disabled = true;
-        document.getElementById('screenshotInput').disabled = true;
-        document.getElementById('submit-proof-btn').disabled = true;
-        showAlert('⏱️ 10-minute timer expired! Your QR code is now invalid. Please restart your booking.');
+    document.getElementById('copy-upi-btn').textContent = '📋 Copy UPI ID';
+    document.getElementById('payment-done-checkbox').checked = false;
+    document.getElementById('submit-proof-btn').disabled = true;
+
+    document.getElementById('booking-form').classList.add('hidden');
+    document.getElementById('inline-upi-box').classList.remove('hidden');
+  }
+
+  // Restore active session if mobile browser suspended/reloaded while user was paying
+  try {
+    const savedSession = localStorage.getItem(ACTIVE_SESSION_KEY);
+    if (savedSession) {
+      const parsed = JSON.parse(savedSession);
+      if (parsed && parsed.bookingId && parsed.paymentToken) {
+        showInlinePaymentSession(parsed);
       }
-    };
-    tick();
-    paymentTimerInterval = setInterval(tick, 1000);
-  }
+    }
+  } catch {}
 
-  // Checkout Submit -> Initialize booking inline (No QR, No separate payment page)
+  // Checkout Submit -> Initialize booking inline (QR + Copy UPI ID + Save QR only, stays open)
   document.getElementById('booking-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     clearAlert();
@@ -303,37 +295,12 @@
         throw new Error(data.error || 'Could not initialize booking.');
       }
 
-      currentPaymentSession = {
+      showInlinePaymentSession({
         ...data,
         bookerName: payload.bookerName,
         bookerEmail: payload.bookerEmail,
         bookerPhone: payload.bookerPhone,
-      };
-      upiCopied = false;
-
-      const amountFormatted = `₹${data.totalAmount.toLocaleString('en-IN')}`;
-      document.getElementById('pay-booking-id').textContent = data.bookingId;
-      document.getElementById('pay-amount-display').textContent = amountFormatted;
-      document.getElementById('confirm-paid-amt').textContent = data.totalAmount.toLocaleString('en-IN');
-      if (data.upi) {
-        if (data.upi.upiId) document.getElementById('upi-id-text').textContent = data.upi.upiId;
-        const qrImg = document.getElementById('upi-qr-img');
-        if (qrImg) qrImg.src = data.upi.openAmountQrDataUrl || data.upi.qrDataUrl || '';
-      }
-
-      document.getElementById('copy-upi-btn').textContent = '📋 Copy UPI ID';
-      document.getElementById('copy-upi-btn').disabled = false;
-      document.getElementById('save-qr-only-btn').disabled = false;
-      document.getElementById('qr-wrap').classList.remove('hidden');
-      document.getElementById('qr-expired-box').classList.add('hidden');
-      document.getElementById('payment-done-checkbox').disabled = false;
-      document.getElementById('payment-done-checkbox').checked = false;
-      document.getElementById('screenshotInput').disabled = false;
-      document.getElementById('submit-proof-btn').disabled = true;
-
-      document.getElementById('booking-form').classList.add('hidden');
-      document.getElementById('inline-upi-box').classList.remove('hidden');
-      startPaymentTimer(data.expiresAt);
+      });
     } catch (err) {
       showAlert(err.message);
       btn.disabled = false;
@@ -376,18 +343,7 @@
       document.execCommand('copy');
       document.body.removeChild(ta);
     }
-    upiCopied = true;
     btn.textContent = '✅ UPI ID Copied!';
-  });
-
-  // Restart booking after QR expires
-  document.getElementById('restart-booking-btn').addEventListener('click', () => {
-    clearAlert();
-    document.getElementById('inline-upi-box').classList.add('hidden');
-    document.getElementById('booking-form').classList.remove('hidden');
-    const payBtn = document.getElementById('init-pay-btn');
-    if (payBtn) payBtn.disabled = false;
-    renderSummary();
   });
 
   // Enable Submit button when Payment Done checkbox is ticked and screenshot is attached
