@@ -253,39 +253,30 @@
             </span>
           </div>
 
-          <div style="font-size:0.88rem; color:#475569; margin-bottom:10px;">
+          <div style="font-size:0.88rem; color:#475569; margin-bottom:12px;">
             Booking ID: <strong id="pay-booking-id" style="color:#0f172a;"></strong> •
-            Pay Exact Amount: <strong id="pay-amount-display" style="color:#059669;">₹0</strong>
+            Amount: <strong id="pay-amount-display" style="color:#059669;">₹0</strong>
           </div>
 
-          <!-- P2P-Safe QR Code + Copy QR / Save QR / Copy UPI ID -->
-          <div style="text-align:center; margin-bottom:12px;">
-            <div class="qr-panel" style="margin:6px auto;">
-              <img id="upi-qr-img" src="" alt="UPI QR Code" style="width:180px; height:180px;" />
+          <!-- Step A: Copy UPI ID First -->
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; margin-bottom:12px;">
+            <div style="font-size:0.8rem; font-weight:700; color:#0f172a; margin-bottom:8px;">
+              Step 1: Copy UPI ID First (Required before opening UPI App)
             </div>
-            <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:8px;">
-              <button type="button" id="copy-qr-btn" class="btn-outline" style="padding:7px 13px; font-size:0.8rem;">
-                📋 Copy QR
-              </button>
-              <button type="button" id="save-qr-btn" class="btn-outline" style="padding:7px 13px; font-size:0.8rem;">
-                ⬇ Save QR
-              </button>
-              <button type="button" id="copy-upi-btn" class="btn-outline" style="padding:7px 13px; font-size:0.8rem; border-color:#059669; color:#059669;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+              <div>
+                <div style="font-size:0.75rem; color:#64748b;">Owner UPI ID</div>
+                <strong id="upi-id-text" style="font-size:0.98rem; color:#0f172a;">mamathadhatri@ybl</strong>
+              </div>
+              <button type="button" id="copy-upi-btn" class="btn-outline" style="padding:8px 16px; font-size:0.84rem; border-color:#1e1b4b; color:#1e1b4b;">
                 📋 Copy UPI ID
               </button>
             </div>
-            <div style="font-size:0.78rem; color:#64748b; margin-top:6px;">
-              UPI ID: <strong id="upi-id-text" style="color:#0f172a;">mamathadhatri@ybl</strong>
-            </div>
           </div>
 
-          <div class="alert" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; font-size:0.8rem; text-align:left; margin-bottom:10px;">
-            💡 <strong>How to Pay (No Decline):</strong> Tap <strong>Copy QR</strong> / <strong>Save QR</strong> (or <strong>Copy UPI ID</strong>), then tap <strong>Open UPI App</strong> below and scan/paste in your app to pay ₹<span id="hint-amt">0</span>.
-          </div>
-
-          <!-- Pay Now -> Opens UPI App First/Home Interface (no blocked upi://pay params) -->
+          <!-- Step B: Pay Now (Opens PhonePe / UPI App) -->
           <button type="button" id="pay-now-upi-btn" class="btn-gold" style="background:linear-gradient(135deg,#5f259f,#4338ca); margin-bottom:8px;">
-            📱 Open PhonePe / UPI App →
+            📱 Pay Now (Open PhonePe / UPI App) →
           </button>
           <div id="upi-app-msg" class="hidden alert alert-error" style="margin-top:8px; margin-bottom:8px; font-size:0.84rem;"></div>
 

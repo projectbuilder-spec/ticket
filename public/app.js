@@ -306,16 +306,11 @@
       document.getElementById('pay-booking-id').textContent = data.bookingId;
       document.getElementById('pay-amount-display').textContent = amountFormatted;
       document.getElementById('confirm-paid-amt').textContent = data.totalAmount.toLocaleString('en-IN');
-      const hintAmtEl = document.getElementById('hint-amt');
-      if (hintAmtEl) hintAmtEl.textContent = data.totalAmount.toLocaleString('en-IN');
-      if (data.upi) {
-        if (data.upi.upiId) document.getElementById('upi-id-text').textContent = data.upi.upiId;
-        const qrImg = document.getElementById('upi-qr-img');
-        if (qrImg) qrImg.src = data.upi.openAmountQrDataUrl || data.upi.qrDataUrl || '';
+      if (data.upi && data.upi.upiId) {
+        document.getElementById('upi-id-text').textContent = data.upi.upiId;
       }
 
       document.getElementById('copy-upi-btn').textContent = '📋 Copy UPI ID';
-      document.getElementById('copy-qr-btn').textContent = '📋 Copy QR';
       document.getElementById('upi-app-msg').classList.add('hidden');
       document.getElementById('payment-done-checkbox').checked = false;
       document.getElementById('submit-proof-btn').disabled = true;
@@ -330,37 +325,7 @@
     }
   });
 
-  // Copy QR Image to Clipboard (or fallback download)
-  document.getElementById('copy-qr-btn').addEventListener('click', async (e) => {
-    const btn = e.currentTarget;
-    const img = document.getElementById('upi-qr-img');
-    if (!img || !img.src) return;
-    try {
-      const res = await fetch(img.src);
-      const blob = await res.blob();
-      await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
-      btn.textContent = '✅ QR Copied!';
-    } catch {
-      const a = document.createElement('a');
-      a.href = img.src;
-      a.download = `malgudi-upi-qr-${currentPaymentSession ? currentPaymentSession.bookingId : 'pass'}.png`;
-      a.click();
-      btn.textContent = '✅ QR Saved!';
-    }
-    setTimeout(() => { btn.textContent = '📋 Copy QR'; }, 2000);
-  });
-
-  // Save QR Image PNG
-  document.getElementById('save-qr-btn').addEventListener('click', () => {
-    const img = document.getElementById('upi-qr-img');
-    if (!img || !img.src) return;
-    const a = document.createElement('a');
-    a.href = img.src;
-    a.download = `malgudi-upi-qr-${currentPaymentSession ? currentPaymentSession.bookingId : 'pass'}.png`;
-    a.click();
-  });
-
-  // Copy UPI ID
+  // Copy UPI ID first
   document.getElementById('copy-upi-btn').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     const upiId = document.getElementById('upi-id-text').textContent.trim();
@@ -369,6 +334,7 @@
     try {
       await navigator.clipboard.writeText(upiId);
     } catch {
+      // Fallback copy if clipboard blocked
       const ta = document.createElement('textarea');
       ta.value = upiId;
       document.body.appendChild(ta);
@@ -380,20 +346,34 @@
     btn.textContent = '✅ UPI ID Copied!';
   });
 
-  // Open UPI App First/Home Interface (no pay?pa=... params so NPCI does not decline)
+  // Pay Now -> Only opens UPI app if UPI ID was copied first; prefers PhonePe, falls back to generic upi://
   document.getElementById('pay-now-upi-btn').addEventListener('click', () => {
     const msgEl = document.getElementById('upi-app-msg');
     msgEl.classList.add('hidden');
 
+    if (!upiCopied) {
+      msgEl.textContent = '⚠️ Please copy the UPI ID first before clicking Pay Now.';
+      msgEl.classList.remove('hidden');
+      return;
+    }
+
+    if (!currentPaymentSession || !currentPaymentSession.upi) return;
+
+    const phonepeUri = currentPaymentSession.upi.phonepeUri;
+    const genericUpiUri = currentPaymentSession.upi.upiUri;
+
+    // Prefer PhonePe first, then fall back to generic upi:// intent so other UPI apps can open
     const start = Date.now();
-    window.location.href = 'phonepe://';
+    window.location.href = phonepeUri || genericUpiUri;
 
     setTimeout(() => {
       if (document.hidden || Date.now() - start > 2200) return;
-      window.location.href = 'upi://';
+      if (genericUpiUri && phonepeUri !== genericUpiUri) {
+        window.location.href = genericUpiUri;
+      }
       setTimeout(() => {
         if (!document.hidden) {
-          msgEl.textContent = 'No UPI app opened automatically. Please open PhonePe, GPay, Paytm, or BHIM from your phone and scan/paste the saved QR or copied UPI ID.';
+          msgEl.textContent = 'No UPI app opened automatically. Please install a UPI app (like PhonePe, GPay, or Paytm) or pay manually using the copied UPI ID.';
           msgEl.classList.remove('hidden');
         }
       }, 1500);
