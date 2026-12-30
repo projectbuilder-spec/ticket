@@ -328,26 +328,6 @@
     }
   });
 
-  // Open only the UPI app front/home page (no payment details/params)
-  function openUpiAppFrontPage() {
-    const msgEl = document.getElementById('upi-app-msg');
-    msgEl.classList.add('hidden');
-
-    const start = Date.now();
-    window.location.href = 'phonepe://';
-
-    setTimeout(() => {
-      if (document.hidden || Date.now() - start > 2200) return;
-      window.location.href = 'upi://';
-      setTimeout(() => {
-        if (!document.hidden) {
-          msgEl.textContent = 'No UPI app opened automatically. Please open PhonePe, GPay, Paytm, or BHIM from your phone and scan/paste the saved QR or copied UPI ID.';
-          msgEl.classList.remove('hidden');
-        }
-      }, 1500);
-    }, 900);
-  }
-
   // Copy QR to clipboard
   document.getElementById('copy-qr-btn').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
@@ -388,20 +368,48 @@
     btn.textContent = '✅ UPI ID Copied!';
   });
 
-  // Save QR -> Download QR PNG, then immediately open UPI app front page
+  // Save QR -> Download QR PNG & synchronously open UPI app front page (keeps mobile user-gesture)
   document.getElementById('save-qr-btn').addEventListener('click', () => {
+    const msgEl = document.getElementById('upi-app-msg');
+    msgEl.classList.add('hidden');
+
     const img = document.getElementById('upi-qr-img');
     if (img && img.src) {
       const a = document.createElement('a');
       a.href = img.src;
       a.download = `malgudi-upi-qr-${currentPaymentSession ? currentPaymentSession.bookingId : 'pass'}.png`;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
     }
-    setTimeout(openUpiAppFrontPage, 500);
+
+    // Synchronous redirect inside click gesture so mobile browsers do not block opening the app
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    if (isAndroid) {
+      window.location.href = 'intent://#Intent;scheme=upi;action=android.intent.action.VIEW;S.browser_fallback_url=' + encodeURIComponent(window.location.href) + ';end';
+    } else {
+      window.location.href = 'phonepe://';
+    }
+
+    setTimeout(() => {
+      if (!document.hidden) {
+        msgEl.textContent = 'QR saved! Tap PhonePe, GPay, Paytm, BHIM, or Any UPI above to open your app and scan/paste the QR.';
+        msgEl.classList.remove('hidden');
+      }
+    }, 2000);
   });
 
-  // Direct Open UPI App button (front page only)
-  document.getElementById('open-upi-app-btn').addEventListener('click', openUpiAppFrontPage);
+  // Update Android intent on PhonePe / Any UPI raw links for maximum compatibility
+  if (/Android/i.test(navigator.userAgent)) {
+    const ppEl = document.getElementById('open-phonepe-raw');
+    if (ppEl) ppEl.href = 'intent://#Intent;package=com.phonepe.app;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end';
+    const gpEl = document.getElementById('open-gpay-raw');
+    if (gpEl) gpEl.href = 'intent://#Intent;package=com.google.android.apps.nbu.paisa.user;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end';
+    const ptEl = document.getElementById('open-paytm-raw');
+    if (ptEl) ptEl.href = 'intent://#Intent;package=net.one97.paytm;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end';
+    const bhEl = document.getElementById('open-bhim-raw');
+    if (bhEl) bhEl.href = 'intent://#Intent;package=in.org.npci.upiapp;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end';
+  }
 
   // Enable Submit button when Payment Done checkbox is ticked and screenshot is attached
   function syncSubmitButtonState() {

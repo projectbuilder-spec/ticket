@@ -277,13 +277,21 @@
               </button>
             </div>
 
-            <!-- Save QR -> Saves QR and immediately opens UPI App front page -->
-            <button type="button" id="save-qr-btn" class="btn-gold" style="background:linear-gradient(135deg,#5f259f,#4338ca); margin-bottom:8px;">
+            <!-- Save QR -> Downloads QR & synchronously opens UPI App front page -->
+            <button type="button" id="save-qr-btn" class="btn-gold" style="background:linear-gradient(135deg,#5f259f,#4338ca); margin-bottom:10px;">
               ⬇ Save QR &amp; Open UPI App →
             </button>
-            <button type="button" id="open-upi-app-btn" class="btn-outline" style="width:100%; padding:9px 14px; font-size:0.84rem;">
-              📱 Open UPI App
-            </button>
+
+            <div style="font-size:0.75rem; color:#64748b; margin-bottom:6px;">
+              Or open any UPI app directly (raw app screen):
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(95px, 1fr)); gap:8px;">
+              <a href="phonepe://" class="upi-app-btn" id="open-phonepe-raw">PhonePe</a>
+              <a href="tez://" class="upi-app-btn" id="open-gpay-raw">GPay</a>
+              <a href="paytmmp://" class="upi-app-btn" id="open-paytm-raw">Paytm</a>
+              <a href="bhim://" class="upi-app-btn" id="open-bhim-raw">BHIM</a>
+              <a href="upi://pay" class="upi-app-btn" id="open-upi-app-btn">Any UPI</a>
+            </div>
           </div>
 
           <div id="upi-app-msg" class="hidden alert alert-error" style="margin-top:8px; margin-bottom:8px; font-size:0.84rem;"></div>
