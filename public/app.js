@@ -315,6 +315,19 @@
       document.getElementById('payment-done-checkbox').checked = false;
       document.getElementById('submit-proof-btn').disabled = true;
 
+      // Prepare direct PhonePe / UPI deep link on the Pay Now anchor
+      const payNowEl = document.getElementById('pay-now-upi-btn');
+      if (payNowEl && data.upi) {
+        const isAndroid = /Android/i.test(navigator.userAgent);
+        const rawUpi = data.upi.upiUri || '';
+        const query = rawUpi.includes('?') ? rawUpi.split('?')[1] : '';
+        if (isAndroid && query) {
+          payNowEl.href = `intent://pay?${query}#Intent;scheme=upi;package=com.phonepe.app;S.browser_fallback_url=${encodeURIComponent(rawUpi)};end`;
+        } else {
+          payNowEl.href = data.upi.phonepeUri || rawUpi || '#';
+        }
+      }
+
       document.getElementById('booking-form').classList.add('hidden');
       document.getElementById('inline-upi-box').classList.remove('hidden');
       startPaymentTimer(data.expiresAt);
@@ -346,38 +359,31 @@
     btn.textContent = '✅ UPI ID Copied!';
   });
 
-  // Pay Now -> Only opens UPI app if UPI ID was copied first; prefers PhonePe, falls back to generic upi://
-  document.getElementById('pay-now-upi-btn').addEventListener('click', () => {
+  // Pay Now -> Direct anchor navigation if UPI ID was copied first (no second prompt)
+  document.getElementById('pay-now-upi-btn').addEventListener('click', (e) => {
     const msgEl = document.getElementById('upi-app-msg');
     msgEl.classList.add('hidden');
 
     if (!upiCopied) {
+      e.preventDefault();
       msgEl.textContent = '⚠️ Please copy the UPI ID first before clicking Pay Now.';
       msgEl.classList.remove('hidden');
       return;
     }
 
-    if (!currentPaymentSession || !currentPaymentSession.upi) return;
+    if (!currentPaymentSession || !currentPaymentSession.upi) {
+      e.preventDefault();
+      return;
+    }
 
-    const phonepeUri = currentPaymentSession.upi.phonepeUri;
-    const genericUpiUri = currentPaymentSession.upi.upiUri;
-
-    // Prefer PhonePe first, then fall back to generic upi:// intent so other UPI apps can open
-    const start = Date.now();
-    window.location.href = phonepeUri || genericUpiUri;
-
+    // Let the native <a href="..."> open PhonePe / UPI app directly on user tap.
+    // Only show fallback hint if the page stays visible after 2.5s (e.g. desktop or no UPI app).
     setTimeout(() => {
-      if (document.hidden || Date.now() - start > 2200) return;
-      if (genericUpiUri && phonepeUri !== genericUpiUri) {
-        window.location.href = genericUpiUri;
+      if (!document.hidden) {
+        msgEl.textContent = 'If no UPI app opened, please install PhonePe / GPay / Paytm or pay manually using the copied UPI ID.';
+        msgEl.classList.remove('hidden');
       }
-      setTimeout(() => {
-        if (!document.hidden) {
-          msgEl.textContent = 'No UPI app opened automatically. Please install a UPI app (like PhonePe, GPay, or Paytm) or pay manually using the copied UPI ID.';
-          msgEl.classList.remove('hidden');
-        }
-      }, 1500);
-    }, 900);
+    }, 2500);
   });
 
   // Enable Submit button when Payment Done checkbox is ticked and screenshot is attached
