@@ -432,24 +432,31 @@
 
         listEl.innerHTML = approved.map((b) => {
           const itemsStr = b.items.map((i) => `${i.name} × ${i.qty}`).join(', ');
+          const ticketIdsStr = (b.tickets || []).length
+            ? b.tickets.map((t) => `${t.ticketId}${t.checkedIn ? ' ✓' : ''}`).join(', ')
+            : 'Pending ID';
           const ssUrl = `/api/admin/bookings/${encodeURIComponent(b.id)}/screenshot`;
           const ssJpgUrl = `${ssUrl}?download=jpg`;
+          const modeBadge = b.payment_mode === 'OWNER_DIRECT'
+            ? '<span style="padding:2px 8px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:0.7rem;font-weight:700;">Owner Direct Issue</span>'
+            : '<span style="padding:2px 8px;border-radius:999px;background:#ecfdf5;color:#047857;font-size:0.7rem;font-weight:700;">UPI Verified</span>';
           return `
             <div style="display:grid; grid-template-columns: auto 1fr auto; gap:14px; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px;">
               <div>
                 ${
                   b.hasScreenshot
                     ? `<a href="${ssUrl}" target="_blank" title="View Full Image"><img src="${ssUrl}" alt="Payment Proof ${b.id}" style="width:64px; height:64px; object-fit:cover; border-radius:8px; border:1px solid #cbd5e1;" /></a>`
-                    : `<div style="width:64px; height:64px; border-radius:8px; background:#e2e8f0; display:grid; place-items:center; font-size:0.68rem; color:#64748b; text-align:center;">No Image</div>`
+                    : `<div style="width:64px; height:64px; border-radius:8px; background:#e2e8f0; display:grid; place-items:center; font-size:0.68rem; color:#64748b; text-align:center;">Direct<br/>Issue</div>`
                 }
               </div>
               <div style="display:grid; gap:3px; font-size:0.86rem; color:#0f172a;">
-                <div><strong>${b.booker_name}</strong> • <span style="color:#334155;">+91 ${b.booker_phone}</span> • <strong style="color:#059669;">₹${Number(b.total_amount).toLocaleString('en-IN')}</strong></div>
-                <div style="font-size:0.8rem; color:#475569;">ID: <strong>${b.id}</strong> • Passes: <strong>${itemsStr}</strong> (${b.total_guests} guests)</div>
-                <div style="font-size:0.74rem; color:#64748b;">Email: ${b.booker_email}</div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong>${b.booker_name}</strong> • <span style="color:#334155;">+91 ${b.booker_phone}</span> • <strong style="color:#059669;">₹${Number(b.total_amount).toLocaleString('en-IN')}</strong> ${modeBadge}</div>
+                <div style="font-size:0.8rem; color:#475569;">Booking ID: <strong>${b.id}</strong> • Passes: <strong>${itemsStr}</strong> (${b.total_guests} guests)</div>
+                <div style="font-size:0.78rem; color:#1e1b4b;"><strong>Ticket ID(s):</strong> ${ticketIdsStr}</div>
               </div>
               <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                ${b.hasScreenshot ? `<a href="${ssJpgUrl}" class="btn-outline" style="padding:6px 10px; font-size:0.75rem;">⬇ Proof .JPG</a>` : ''}
+                <a href="${b.ticketUrl}" target="_blank" class="btn-outline" style="padding:6px 10px; font-size:0.75rem;">🎟️ View E-Ticket</a>
+                ${b.hasScreenshot ? `<a href="${ssJpgUrl}" class="btn-outline" style="padding:6px 10px; font-size:0.75rem;">⬇ SS .JPG</a>` : ''}
                 ${b.whatsappUrl ? `<a href="${b.whatsappUrl}" target="_blank" class="btn-gold" style="width:auto; padding:7px 12px; font-size:0.76rem; text-decoration:none; background:#059669;">📲 Send E-Ticket WA</a>` : ''}
               </div>
             </div>
@@ -874,16 +881,19 @@
         }
         btn.disabled = true;
         try {
+          const fd = new FormData();
+          fd.append('bookerName', document.getElementById('di-name').value.trim());
+          fd.append('bookerPhone', document.getElementById('di-phone').value.trim());
+          fd.append('bookerEmail', document.getElementById('di-email').value.trim());
+          fd.append('guestNames', document.getElementById('di-guests').value.trim());
+          fd.append('items', JSON.stringify(items));
+          const diSs = document.getElementById('di-screenshot');
+          if (diSs && diSs.files && diSs.files[0]) {
+            fd.append('screenshot', diSs.files[0]);
+          }
           const res = await fetch('/api/admin/bookings/direct-issue', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              bookerName: document.getElementById('di-name').value.trim(),
-              bookerPhone: document.getElementById('di-phone').value.trim(),
-              bookerEmail: document.getElementById('di-email').value.trim(),
-              guestNames: document.getElementById('di-guests').value.trim(),
-              items,
-            }),
+            body: fd,
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || 'Direct issue failed');

@@ -2043,9 +2043,13 @@ app.get('/api/admin/bookings/:bookingId/screenshot', requireAdmin, async (req, r
 });
 
 // Owner Direct Ticket Issuance (No payment gateway, unlimited quantity, instant soft-copy + WhatsApp)
-app.post('/api/admin/bookings/direct-issue', requireAdmin, async (req, res) => {
+app.post('/api/admin/bookings/direct-issue', requireAdmin, upload.single('screenshot'), async (req, res) => {
   try {
-    const { bookerName, bookerPhone, bookerEmail, guestNames, items } = req.body || {};
+    const { bookerName, bookerPhone, bookerEmail, guestNames } = req.body || {};
+    let items = req.body?.items;
+    if (typeof items === 'string') {
+      try { items = JSON.parse(items); } catch { items = []; }
+    }
 
     const cleanName = String(bookerName || '').trim();
     const cleanPhone = String(bookerPhone || '').replace(/\D/g, '');
@@ -2065,9 +2069,10 @@ app.post('/api/admin/bookings/direct-issue', requireAdmin, async (req, res) => {
     let totalAmount = 0;
     let totalGuests = 0;
     const normalizedItems = [];
+    const tiersMap = await getTicketTiers();
 
     for (const rawItem of items) {
-      const tier = TICKET_TIERS[rawItem?.tierId];
+      const tier = tiersMap[rawItem?.tierId];
       const qty = Number(rawItem?.qty);
       if (!tier || !Number.isInteger(qty) || qty < 1 || qty > 500) {
         return res.status(400).json({ error: 'Invalid ticket tier or quantity (1-500 per tier).' });
@@ -2081,6 +2086,19 @@ app.post('/api/admin/bookings/direct-issue', requireAdmin, async (req, res) => {
         qty,
         guestsPerUnit: tier.guestsPerUnit,
       });
+    }
+
+    let screenshotBase64 = null;
+    let screenshotMime = null;
+    let screenshotSha256 = null;
+    if (req.file && req.file.buffer) {
+      const detected = detectImageMagicBytes(req.file.buffer);
+      if (!detected) {
+        return res.status(400).json({ error: 'Invalid image file. Only PNG, JPEG, or WebP screenshots are accepted.' });
+      }
+      screenshotBase64 = req.file.buffer.toString('base64');
+      screenshotMime = detected.mime;
+      screenshotSha256 = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
     }
 
     const bookingId = generateBookingId();
@@ -2103,8 +2121,10 @@ app.post('/api/admin/bookings/direct-issue', requireAdmin, async (req, res) => {
       status: 'APPROVED',
       payment_mode: 'OWNER_DIRECT',
       utr_number: `OWNER-DIRECT-${bookingId}`,
-      screenshot_base64: null,
-      screenshot_mime: null,
+      screenshot_base64: screenshotBase64,
+      screenshot_mime: screenshotMime,
+      screenshot_sha256: screenshotSha256,
+      screenshot_locked: Boolean(screenshotBase64),
       payment_submitted_at: now,
       verified_at: now,
       verified_by: req.adminUser,
