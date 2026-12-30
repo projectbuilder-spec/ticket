@@ -315,17 +315,10 @@
       document.getElementById('payment-done-checkbox').checked = false;
       document.getElementById('submit-proof-btn').disabled = true;
 
-      // Prepare direct PhonePe / UPI deep link on the Pay Now anchor
+      // Set universal upi://pay?... link so ANY installed UPI app (PhonePe, BHIM, GPay, Paytm) opens
       const payNowEl = document.getElementById('pay-now-upi-btn');
       if (payNowEl && data.upi) {
-        const isAndroid = /Android/i.test(navigator.userAgent);
-        const rawUpi = data.upi.upiUri || '';
-        const query = rawUpi.includes('?') ? rawUpi.split('?')[1] : '';
-        if (isAndroid && query) {
-          payNowEl.href = `intent://pay?${query}#Intent;scheme=upi;package=com.phonepe.app;S.browser_fallback_url=${encodeURIComponent(rawUpi)};end`;
-        } else {
-          payNowEl.href = data.upi.phonepeUri || rawUpi || '#';
-        }
+        payNowEl.href = data.upi.upiUri || '#';
       }
 
       document.getElementById('booking-form').classList.add('hidden');
