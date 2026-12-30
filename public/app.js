@@ -306,11 +306,14 @@
       document.getElementById('pay-booking-id').textContent = data.bookingId;
       document.getElementById('pay-amount-display').textContent = amountFormatted;
       document.getElementById('confirm-paid-amt').textContent = data.totalAmount.toLocaleString('en-IN');
-      if (data.upi && data.upi.upiId) {
-        document.getElementById('upi-id-text').textContent = data.upi.upiId;
+      if (data.upi) {
+        if (data.upi.upiId) document.getElementById('upi-id-text').textContent = data.upi.upiId;
+        const qrImg = document.getElementById('upi-qr-img');
+        if (qrImg) qrImg.src = data.upi.openAmountQrDataUrl || data.upi.qrDataUrl || '';
       }
 
       document.getElementById('copy-upi-btn').textContent = '📋 Copy UPI ID';
+      document.getElementById('copy-qr-btn').textContent = '📋 Copy QR';
       document.getElementById('upi-app-msg').classList.add('hidden');
       document.getElementById('payment-done-checkbox').checked = false;
       document.getElementById('submit-proof-btn').disabled = true;
@@ -325,7 +328,37 @@
     }
   });
 
-  // Copy UPI ID first
+  // Copy QR Image to Clipboard (or fallback download)
+  document.getElementById('copy-qr-btn').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const img = document.getElementById('upi-qr-img');
+    if (!img || !img.src) return;
+    try {
+      const res = await fetch(img.src);
+      const blob = await res.blob();
+      await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+      btn.textContent = '✅ QR Copied!';
+    } catch {
+      const a = document.createElement('a');
+      a.href = img.src;
+      a.download = `malgudi-upi-qr-${currentPaymentSession ? currentPaymentSession.bookingId : 'pass'}.png`;
+      a.click();
+      btn.textContent = '✅ QR Saved!';
+    }
+    setTimeout(() => { btn.textContent = '📋 Copy QR'; }, 2000);
+  });
+
+  // Save QR Image PNG
+  document.getElementById('save-qr-btn').addEventListener('click', () => {
+    const img = document.getElementById('upi-qr-img');
+    if (!img || !img.src) return;
+    const a = document.createElement('a');
+    a.href = img.src;
+    a.download = `malgudi-upi-qr-${currentPaymentSession ? currentPaymentSession.bookingId : 'pass'}.png`;
+    a.click();
+  });
+
+  // Copy UPI ID
   document.getElementById('copy-upi-btn').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     const upiId = document.getElementById('upi-id-text').textContent.trim();
@@ -334,7 +367,6 @@
     try {
       await navigator.clipboard.writeText(upiId);
     } catch {
-      // Fallback copy if clipboard blocked
       const ta = document.createElement('textarea');
       ta.value = upiId;
       document.body.appendChild(ta);
@@ -346,31 +378,22 @@
     btn.textContent = '✅ UPI ID Copied!';
   });
 
-  // Pay Now -> Immediately triggers PhonePe (or fallback UPI app) with all payment details
+  // Pay Now -> Uses P2P-safe openAmountUpiUri (avoids NPCI locked-amount decline on personal @ybl UPI IDs)
   document.getElementById('pay-now-upi-btn').addEventListener('click', () => {
     const msgEl = document.getElementById('upi-app-msg');
     msgEl.classList.add('hidden');
 
     if (!currentPaymentSession || !currentPaymentSession.upi) return;
 
-    const phonepeUri = currentPaymentSession.upi.phonepeUri;
-    const genericUpiUri = currentPaymentSession.upi.upiUri;
-
-    const start = Date.now();
-    window.location.href = phonepeUri || genericUpiUri;
+    const safeUpiUri = currentPaymentSession.upi.openAmountUpiUri || currentPaymentSession.upi.upiUri;
+    window.location.href = safeUpiUri;
 
     setTimeout(() => {
-      if (document.hidden || Date.now() - start > 2200) return;
-      if (genericUpiUri && phonepeUri !== genericUpiUri) {
-        window.location.href = genericUpiUri;
+      if (!document.hidden) {
+        msgEl.textContent = 'No UPI app opened automatically. Please install a UPI app (PhonePe, GPay, Paytm, or BHIM) or use Copy QR / Copy UPI ID above.';
+        msgEl.classList.remove('hidden');
       }
-      setTimeout(() => {
-        if (!document.hidden) {
-          msgEl.textContent = 'No UPI app is available on this device. Please install a UPI app (such as PhonePe, GPay, Paytm, or BHIM) to complete payment.';
-          msgEl.classList.remove('hidden');
-        }
-      }, 1500);
-    }, 900);
+    }, 2200);
   });
 
   // Enable Submit button when Payment Done checkbox is ticked and screenshot is attached
