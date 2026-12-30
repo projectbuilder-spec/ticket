@@ -29,17 +29,17 @@
 
     <section class="card no-print" style="max-width: 680px; margin: 0 auto 24px;">
       <h2 class="section-title">Track Booking &amp; Download Soft-Copy Ticket</h2>
-      <p class="section-sub">Enter your Booking ID and registered 10-digit mobile number.</p>
+      <p class="section-sub">Enter your registered 10-digit mobile number to view your pass (Pass / Booking ID is optional).</p>
       <form id="lookup-form" style="display:grid; grid-template-columns:1fr 1fr auto; gap:10px; align-items:end;">
         <div>
-          <label class="form-label" for="lookupId">Booking ID</label>
-          <input class="form-input" id="lookupId" type="text" required placeholder="ME27-XXXXXX" style="text-transform:uppercase;" />
-        </div>
-        <div>
-          <label class="form-label" for="lookupPhone">Mobile Number</label>
+          <label class="form-label" for="lookupPhone">Mobile Number *</label>
           <input class="form-input" id="lookupPhone" type="tel" required pattern="[6-9][0-9]{9}" maxlength="10" placeholder="9876543210" />
         </div>
-        <button type="submit" class="btn-gold" style="padding:11px 20px; width:auto;">Check Status</button>
+        <div>
+          <label class="form-label" for="lookupId">Pass / Booking ID (Optional)</label>
+          <input class="form-input" id="lookupId" type="text" placeholder="ME27-XXXXXX (optional)" style="text-transform:uppercase;" />
+        </div>
+        <button type="submit" class="btn-gold" style="padding:11px 20px; width:auto;">Track Ticket</button>
       </form>
       <div id="lookup-error" class="alert alert-error hidden" style="margin-top:14px; margin-bottom:0;"></div>
     </section>
@@ -148,7 +148,10 @@
       async function fetchStatus(id, phone) {
         errEl.classList.add('hidden');
         try {
-          const res = await fetch(`/api/bookings/${encodeURIComponent(id)}/status?phone=${encodeURIComponent(phone)}`);
+          const endpoint = id
+            ? `/api/bookings/${encodeURIComponent(id)}/status?phone=${encodeURIComponent(phone)}`
+            : `/api/bookings/by-phone/${encodeURIComponent(phone)}`;
+          const res = await fetch(endpoint);
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || 'Booking not found.');
 
@@ -224,10 +227,11 @@
       });
 
       const params = new URLSearchParams(window.location.search);
-      if (params.get('id') && params.get('phone')) {
-        document.getElementById('lookupId').value = params.get('id').toUpperCase();
+      if (params.get('phone')) {
+        const qId = params.get('id') ? params.get('id').toUpperCase() : '';
+        document.getElementById('lookupId').value = qId;
         document.getElementById('lookupPhone').value = params.get('phone');
-        fetchStatus(params.get('id').toUpperCase(), params.get('phone'));
+        fetchStatus(qId, params.get('phone'));
       }
     })();
   </script>

@@ -1607,6 +1607,73 @@ app.get('/api/owner-quick-approve', async (req, res) => {
   }
 });
 
+// Public booking lookup by 10-digit mobile number (Booking ID remains on the pass)
+app.get('/api/bookings/by-phone/:phone', async (req, res) => {
+  try {
+    const phone = String(req.params.phone || '').replace(/\D/g, '');
+    if (!/^[6-9]\d{9}$/.test(phone)) {
+      return res.status(400).json({ error: 'Please enter a valid 10-digit registered mobile number.' });
+    }
+
+    const all = await listBookings('ALL');
+    const matches = all.filter((b) => String(b.booker_phone || '').replace(/\D/g, '') === phone);
+    if (matches.length === 0) {
+      return res.status(404).json({ error: 'No booking found for this mobile number.' });
+    }
+
+    // Prefer latest approved/confirmed booking, otherwise latest booking
+    const booking =
+      matches.find((b) => b.status === 'APPROVED' || b.status === 'CONFIRMED') || matches[0];
+
+    const response = {
+      bookingId: booking.id,
+      bookerName: booking.booker_name,
+      bookerEmail: booking.booker_email,
+      bookerPhone: booking.booker_phone,
+      guestNames: booking.guest_names,
+      items: JSON.parse(booking.items_json),
+      totalGuests: booking.total_guests,
+      totalAmount: booking.total_amount,
+      status: booking.status,
+      utrNumber: booking.utr_number,
+      paymentSubmittedAt: booking.payment_submitted_at,
+      verifiedAt: booking.verified_at,
+      rejectionReason: booking.rejection_reason,
+      checkedIn: Boolean(booking.checked_in),
+      checkedInAt: booking.checked_in_at || null,
+      createdAt: booking.created_at,
+    };
+
+    if ((booking.status === 'CONFIRMED' || booking.status === 'APPROVED') && booking.ticket_signature) {
+      const qrPayload = JSON.stringify({
+        id: booking.id,
+        sig: booking.ticket_signature,
+      });
+      response.ticketQrDataUrl = await QRCode.toDataURL(qrPayload, {
+        width: 260,
+        margin: 2,
+        color: { dark: '#1a0a0e', light: '#ffffff' },
+      });
+      response.ticketSignature = booking.ticket_signature;
+      response.paymentMode = booking.payment_mode || 'UPI';
+      response.tickets = booking.tickets || [];
+
+      const origin = `${req.protocol}://${req.get('host')}`;
+      const ticketUrl = `${origin}/ticket.html?id=${encodeURIComponent(booking.id)}&phone=${encodeURIComponent(booking.booker_phone)}`;
+      const pdfUrl = `${origin}/api/bookings/${encodeURIComponent(booking.id)}/pdf?phone=${encodeURIComponent(booking.booker_phone)}`;
+      const waMsg = buildWhatsAppTicketMessage(booking, ticketUrl);
+      response.ticketUrl = ticketUrl;
+      response.pdfUrl = pdfUrl;
+      response.whatsappUrl = buildWhatsAppUrl(booking.booker_phone, waMsg);
+    }
+
+    res.json(response);
+  } catch (err) {
+    console.error('Error fetching booking by phone:', err);
+    res.status(500).json({ error: 'Could not retrieve booking.' });
+  }
+});
+
 // Public booking status & soft-copy ticket endpoint
 app.get('/api/bookings/:bookingId/status', async (req, res) => {
   try {
