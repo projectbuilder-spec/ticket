@@ -955,24 +955,30 @@
           });
           const reg = await regRes.json();
           if (!regRes.ok) throw new Error(reg.error || 'Failed to save fingerprint');
-          alert('✅ Fingerprint / Biometric unlock enabled! Owners can now unlock approval links with fingerprint or password.');
+          localStorage.setItem('malgudi_bio_enabled', '1');
+          alert('✅ Fingerprint / Biometric unlock enabled! Owners will now be prompted with biometrics whenever returning to the Owner Portal.');
         } catch (err) {
           alert(err.message || 'Could not register fingerprint.');
         }
       });
 
-      document.getElementById('bio-login-btn').addEventListener('click', async () => {
+      async function triggerBiometricLogin(silentIfNotRegistered = false) {
         const errEl = document.getElementById('login-error');
         errEl.classList.add('hidden');
         if (!window.PublicKeyCredential) {
-          errEl.textContent = 'Fingerprint / Biometrics not supported on this browser.';
-          errEl.classList.remove('hidden');
+          if (!silentIfNotRegistered) {
+            errEl.textContent = 'Fingerprint / Biometrics not supported on this browser.';
+            errEl.classList.remove('hidden');
+          }
           return;
         }
         try {
           const optRes = await fetch('/api/admin/webauthn/login-options', { method: 'POST' });
           const opt = await optRes.json();
-          if (!optRes.ok) throw new Error(opt.error || 'No fingerprint registered yet.');
+          if (!optRes.ok) {
+            if (silentIfNotRegistered) return;
+            throw new Error(opt.error || 'No fingerprint registered yet.');
+          }
           const cred = await navigator.credentials.get({
             publicKey: {
               challenge: b64ToBuf(opt.challenge),
@@ -994,12 +1000,40 @@
           if (!verifyRes.ok) throw new Error(v.error || 'Fingerprint verification failed');
           loadDashboard();
         } catch (err) {
-          errEl.textContent = err.message || 'Biometric login failed';
-          errEl.classList.remove('hidden');
+          if (!silentIfNotRegistered) {
+            errEl.textContent = err.message || 'Biometric login failed';
+            errEl.classList.remove('hidden');
+          }
+        }
+      }
+
+      document.getElementById('bio-login-btn').addEventListener('click', () => triggerBiometricLogin(false));
+
+      // High-Security Auto-Lock: if owner leaves/goes back and comes in again, lock session & prompt biometrics
+      window.addEventListener('pagehide', () => {
+        if (!dashSection.classList.contains('hidden')) {
+          navigator.sendBeacon('/api/admin/logout');
         }
       });
 
-      loadDashboard();
+      window.addEventListener('pageshow', async (e) => {
+        if (e.persisted) {
+          await fetch('/api/admin/logout', { method: 'POST' });
+          loginSection.classList.remove('hidden');
+          dashSection.classList.add('hidden');
+          logoutBtn.classList.add('hidden');
+          if (localStorage.getItem('malgudi_bio_enabled') === '1') {
+            triggerBiometricLogin(true);
+          }
+        }
+      });
+
+      (async () => {
+        await loadDashboard();
+        if (!loginSection.classList.contains('hidden') && localStorage.getItem('malgudi_bio_enabled') === '1') {
+          triggerBiometricLogin(true);
+        }
+      })();
     })();
   </script>
 </body>

@@ -2181,7 +2181,7 @@ app.post('/api/admin/bookings/direct-issue', requireAdmin, upload.single('screen
     });
   } catch (err) {
     console.error('Error in direct-issue:', err);
-    res.status(500).json({ error: 'Could not issue direct ticket.' });
+    res.status(500).json({ error: err.message || 'Could not issue direct ticket.' });
   }
 });
 

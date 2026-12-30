@@ -10,8 +10,22 @@ const SUPABASE_KEY =
   process.env.SUPABASE_KEY ||
   process.env.SUPABASE_ANON_KEY ||
   '';
-const USE_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_KEY);
+let USE_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_KEY);
 const supabase = USE_SUPABASE ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+function handleSupabaseFallback(op, error) {
+  const msg = String(error?.message || error || '');
+  if (
+    msg.includes('row-level security') ||
+    msg.includes('permission denied') ||
+    msg.includes('JWT')
+  ) {
+    console.warn(`[Supabase fallback -> local store] ${op}: ${msg}`);
+    USE_SUPABASE = false;
+    return true;
+  }
+  return false;
+}
 
 const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
@@ -169,8 +183,8 @@ async function getSetting(key, fallback = '') {
       .select('value')
       .eq('key', key)
       .maybeSingle();
-    if (error) throw new Error(`Supabase getSetting error: ${error.message}`);
-    return data && data.value !== undefined && data.value !== null ? data.value : fallback;
+    if (!error) return data && data.value !== undefined && data.value !== null ? data.value : fallback;
+    if (!handleSupabaseFallback('getSetting', error)) throw new Error(`Supabase getSetting error: ${error.message}`);
   }
   if (USE_KV) {
     const val = await kvCommand(['GET', `setting:${key}`]);
@@ -185,8 +199,8 @@ async function setSetting(key, value) {
     const { error } = await supabase
       .from('settings')
       .upsert({ key, value: String(value) }, { onConflict: 'key' });
-    if (error) throw new Error(`Supabase setSetting error: ${error.message}`);
-    return;
+    if (!error) return;
+    if (!handleSupabaseFallback('setSetting', error)) throw new Error(`Supabase setSetting error: ${error.message}`);
   }
   if (USE_KV) {
     await kvCommand(['SET', `setting:${key}`, String(value)]);
@@ -256,8 +270,8 @@ async function createBooking(booking) {
       .insert(booking)
       .select()
       .single();
-    if (error) throw new Error(`Supabase createBooking error: ${error.message}`);
-    return data;
+    if (!error) return data;
+    if (!handleSupabaseFallback('createBooking', error)) throw new Error(`Supabase createBooking error: ${error.message}`);
   }
   if (USE_KV) {
     await kvCommand(['SET', `booking:${booking.id}`, JSON.stringify(booking)]);
@@ -278,8 +292,8 @@ async function getBooking(bookingId) {
       .select('*')
       .eq('id', bookingId)
       .maybeSingle();
-    if (error) throw new Error(`Supabase getBooking error: ${error.message}`);
-    return data || null;
+    if (!error) return data || null;
+    if (!handleSupabaseFallback('getBooking', error)) throw new Error(`Supabase getBooking error: ${error.message}`);
   }
   if (USE_KV) {
     const raw = await kvCommand(['GET', `booking:${bookingId}`]);
@@ -297,8 +311,8 @@ async function updateBooking(bookingId, patch) {
       .eq('id', bookingId)
       .select()
       .maybeSingle();
-    if (error) throw new Error(`Supabase updateBooking error: ${error.message}`);
-    return data || null;
+    if (!error) return data || null;
+    if (!handleSupabaseFallback('updateBooking', error)) throw new Error(`Supabase updateBooking error: ${error.message}`);
   }
   const existing = await getBooking(bookingId);
   if (!existing) return null;
@@ -426,9 +440,13 @@ async function listBookings(statusFilter = 'ALL') {
       .select('*')
       .order('created_at', { ascending: false })
       .limit(1000);
-    if (error) throw new Error(`Supabase listBookings error: ${error.message}`);
-    rows = data || [];
-  } else if (USE_KV) {
+    if (!error) {
+      rows = data || [];
+    } else if (!handleSupabaseFallback('listBookings', error)) {
+      throw new Error(`Supabase listBookings error: ${error.message}`);
+    }
+  }
+  if (!USE_SUPABASE && USE_KV) {
     const ids = (await kvCommand(['LRANGE', 'bookings:ids', 0, 1000])) || [];
     const seen = new Set();
     for (const id of ids) {
@@ -539,22 +557,28 @@ function fromSupabaseCoupon(row) {
 async function ensureDefaultCoupons() {
   if (USE_SUPABASE) {
     const { data, error } = await supabase.from('coupons').select('code').limit(1);
-    if (error) throw new Error(`Supabase ensureDefaultCoupons error: ${error.message}`);
-    if (!data || data.length === 0) {
-      await supabase.from('coupons').upsert(
-        DEFAULT_COUPONS.map((c) => ({
-          code: c.code,
-          discount_percent: c.discountPercent,
-          max_uses: c.maxUses,
-          used_count: c.usedCount || 0,
-          note: c.note,
-          active: c.active,
-          created_at: c.createdAt,
-        })),
-        { onConflict: 'code' }
-      );
+    if (error) {
+      if (!handleSupabaseFallback('ensureDefaultCoupons', error)) {
+        throw new Error(`Supabase ensureDefaultCoupons error: ${error.message}`);
+      }
+    } else {
+      if (!data || data.length === 0) {
+        const { error: upErr } = await supabase.from('coupons').upsert(
+          DEFAULT_COUPONS.map((c) => ({
+            code: c.code,
+            discount_percent: c.discountPercent,
+            max_uses: c.maxUses,
+            used_count: c.usedCount || 0,
+            note: c.note,
+            active: c.active,
+            created_at: c.createdAt,
+          })),
+          { onConflict: 'code' }
+        );
+        if (upErr) handleSupabaseFallback('ensureDefaultCoupons.upsert', upErr);
+      }
+      if (USE_SUPABASE) return;
     }
-    return;
   }
   if (USE_KV) {
     const initialized = await kvCommand(['GET', 'coupons:seeded']);
@@ -640,8 +664,10 @@ async function listCoupons() {
       .from('coupons')
       .select('*')
       .order('discount_percent', { ascending: true });
-    if (error) throw new Error(`Supabase listCoupons error: ${error.message}`);
-    return (data || []).map(fromSupabaseCoupon);
+    if (!error) return (data || []).map(fromSupabaseCoupon);
+    if (!handleSupabaseFallback('listCoupons', error)) {
+      throw new Error(`Supabase listCoupons error: ${error.message}`);
+    }
   }
   if (USE_KV) {
     const codes = (await kvCommand(['SMEMBERS', 'coupons:codes'])) || [];
